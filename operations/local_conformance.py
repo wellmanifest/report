@@ -116,7 +116,8 @@ def validate_local(
     """Read back canonical local Git artifacts; never attest remote publication."""
     if (
         not isinstance(manifest, dict)
-        or manifest.get("schema") != "wellmanifest.report/manifest/v1"
+        or manifest.get("schema")
+        not in ("wellmanifest.report/manifest/v1", "wellmanifest.report/manifest/v2")
     ):
         return [
             {
