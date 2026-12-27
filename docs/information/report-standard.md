@@ -108,7 +108,7 @@ revision, without local changes in `docs/standard`.
 | `delivery` | Exact plan and digest from Docs `--prepare`. |
 | `checks[].execution` | `real` or `simulated` for PASS and FAIL; `none` or `blocked` for SKIP and NOT_RUN. |
 | `coverage.checks` | Number of each result, equal to the listed checks. |
-| `acceptance` | `not_requested`, `pending` or `attested` with a receipt. A declaration only. |
+| `acceptance` | `not_requested`, `pending` or `attested` with a receipt. A pointer only; answers stay in `acceptance/v1`. |
 
 A simulated PASS cannot make a report `passed`. The output lists `manifest`,
 `artifacts`, `delivery`, `evidence`, `publication` and `acceptance` separately.
