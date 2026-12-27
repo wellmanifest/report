@@ -16,6 +16,12 @@ from jsonschema import Draft202012Validator, FormatChecker
 
 try:
     from .acceptance_conformance import validate_acceptance
+    from .delivery_conformance import (
+        MANIFEST_V2,
+        validate_delivery,
+        validator_v2,
+        verify_v2,
+    )
     from .local_conformance import validate_local
     from .report_io import (
         MAX_BYTES,
@@ -30,6 +36,12 @@ try:
     )
 except ImportError:  # pragma: no cover - direct script / operations sys.path import
     from acceptance_conformance import validate_acceptance
+    from delivery_conformance import (
+        MANIFEST_V2,
+        validate_delivery,
+        validator_v2,
+        verify_v2,
+    )
     from local_conformance import validate_local
     from report_io import (
         MAX_BYTES,
@@ -253,7 +265,8 @@ def _validate_checks_assessment(
 ) -> None:
     results = []
     for check in manifest["checks"]:
-        results.append(check["result"])
+        simulated = check.get("execution") == "simulated" and check["result"] == "PASS"
+        results.append("SIMULATED" if simulated else check["result"])
         if check["subject_id"] not in subjects:
             reject("RPT-REFERENCE-001", "Check has no declared subject.")
         references(check["evidence_ids"], kind="test", subject=check["subject_id"])
@@ -345,7 +358,8 @@ def validate(manifest: Any, *, today: date | None = None) -> list[dict[str, str]
         and manifest.get("schema") == "wellmanifest.report/acceptance/v1"
     ):
         return validate_acceptance(manifest, today=today)
-    docs, validator = dependencies()
+    v2 = isinstance(manifest, dict) and manifest.get("schema") == MANIFEST_V2
+    docs, validator = ({}, validator_v2()) if v2 else dependencies()
     if next(validator.iter_errors(manifest), None) is not None:
         return [
             {
@@ -362,7 +376,10 @@ def validate(manifest: Any, *, today: date | None = None) -> list[dict[str, str]
     repositories = manifest["scope"]["repositories"]
     document = manifest["document"]
 
-    _validate_placement(manifest, docs, reject)
+    if v2:
+        validate_delivery(manifest, reject)
+    else:
+        _validate_placement(manifest, docs, reject)
     _validate_report_dates(manifest, today, reject)
     subjects = _validate_scope_subjects(manifest, owner, repositories, reject)
     evidence = _indexed_unique(manifest["evidence"], "Evidence", reject)
@@ -407,11 +424,19 @@ def main() -> int:
         type=Path,
         help="Verify actual document, sidecar, Git tracking, digest and index in the owning repository",
     )
+    parser.add_argument("--docs-root", type=Path, help="Trusted Docs checkout")
+    parser.add_argument("--docs-revision", help="Trusted Docs revision, full SHA")
+    parser.add_argument("--base", help="Trusted base SHA of the owning repository")
+    parser.add_argument("--policy-dsl-root", type=Path)
     args = parser.parse_args()
+    docs_args = [args.docs_root, args.docs_revision, args.base]
+    if any(docs_args) and not (all(docs_args) and args.root):
+        parser.error("Delivery check needs --root, --docs-root, --docs-revision, --base")
     if args.root and args.example:
         parser.error("--root requires an actual manifest, not --example")
     if args.example == (args.manifest is not None):
         parser.error("Choose a manifest path or --example, but not both")
+    verification: dict[str, Any] = {}
     try:
         manifest = (
             load(ROOT / "models/report-manifest.schema.json")["examples"][0]
@@ -421,6 +446,8 @@ def main() -> int:
         findings = validate(manifest, today=args.as_of)
         if args.root and not findings:
             findings.extend(validate_local(manifest, args.root, args.manifest))
+        if manifest.get("schema") == MANIFEST_V2:
+            verification = verify_v2(manifest, args, findings)
         if findings:
             freshness = "unknown"
         else:
@@ -446,6 +473,7 @@ def main() -> int:
                 "evidence_verified": False,
                 "freshness": freshness,
                 "findings": findings,
+                **verification,
             },
             sort_keys=True,
         )

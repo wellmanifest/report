@@ -1,0 +1,31 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-011",
+  "summary": "Report manifest v2 bound to the Docs delivery plan (WDR-02)",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-011/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "docs/FEATURE/REPORT_MANIFEST_V2.md",
+    "docs/README.md",
+    "docs/information/report-standard.md",
+    "models/report-manifest.v2.schema.json",
+    "operations/conformance.py",
+    "operations/delivery_conformance.py",
+    "operations/local_conformance.py",
+    "operations/test_report_v2.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null
+}

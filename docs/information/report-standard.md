@@ -3,13 +3,13 @@
   "schema": "wellmanifest.docs/document/v1",
   "id": "report-standard",
   "kind": "information",
-  "version": 4,
+  "version": 5,
   "title": "Report manifests and evidence boundaries",
   "status": "proposed",
   "owner": "wellmanifest/report",
   "created": "2026-09-14",
-  "updated": "2026-09-15",
-  "review_after": "2026-09-21",
+  "updated": "2026-12-27",
+  "review_after": "2027-03-27",
   "source_revision": "3c24d19bff3707887eb6878652ef0fa03b4b929b",
   "affected_repositories": [
     "wellmanifest/report"
@@ -81,6 +81,45 @@ governance. These are local observations, not protected exact-head CI, merge,
 release, consumer adoption or deployment evidence. Protected publication is
 authorized but awaits remote access/creation and an independently deployed profile.
 
+<!-- docs:section manifest_v2 -->
+## Manifest v2: placement decided by Docs
+
+New reports use `wellmanifest.report/manifest/v2`
+([schema](../../models/report-manifest.v2.schema.json)). Manifest v1 stays valid
+with its own Docs 0.1.1 pin, so historical reports keep their result.
+
+V2 holds no copy of the Docs policy. It carries the unchanged `plan` and
+`plan_sha256` that Docs `check.py --prepare` returned before writing. Docs alone
+decides the owner, path, index and format, including compact documents and
+organization reports in `[org]/report`. Report only checks that the manifest and
+the plan agree, then lets the trusted Docs checker finish with `--complete`:
+
+```sh
+python3 -B operations/conformance.py CANONICAL.report.json --root OWNER_REPO \
+  --docs-root DOCS_CHECKOUT --docs-revision FULL_SHA --base TRUSTED_BASE_SHA
+```
+
+The operator supplies the last three values; they never come from the report.
+This is the only mode that runs another program. The checkout must be at that
+revision, without local changes in `docs/standard`.
+
+| Field | Rule |
+| --- | --- |
+| `delivery` | Exact plan and digest from Docs `--prepare`. |
+| `checks[].execution` | `real` or `simulated` for PASS and FAIL; `none` or `blocked` for SKIP and NOT_RUN. |
+| `coverage.checks` | Number of each result, equal to the listed checks. |
+| `acceptance` | `not_requested`, `pending` or `attested` with a receipt. A declaration only. |
+
+A simulated PASS cannot make a report `passed`. The output lists `manifest`,
+`artifacts`, `delivery`, `evidence`, `publication` and `acceptance` separately.
+A stage that did not run says `NOT_RUN`. Evidence is read back only for
+`repo://` references of the owning repository; other references are counted as
+not checked. Publication and acceptance always need an independent verifier.
+
+To migrate a report, run Docs `--prepare`, move the document to the path in the
+plan, set the new schema and add the four fields above. Keep the v1 file in Git
+history. Migration of old reports is optional.
+
 <!-- docs:section purpose -->
 ## Purpose
 
@@ -130,7 +169,7 @@ The Markdown document still carries the Docs metadata header. Its bytes are
 identified by `document.sha256`; changing the document requires refreshing
 that digest and increasing the appropriate document/manifest version.
 
-The checker derives the document and index paths from the pinned Docs policy.
+For manifest v1 the checker derives the document and index paths from the pinned Docs policy.
 A one-repository report normally belongs to that repository under
 `docs/analysis/<id>.md`. A cross-repository report belongs to
 `subactor/docs:architecture/analysis/<id>.md`, indexed in its root README.
@@ -155,7 +194,7 @@ Install the declared dependency in an isolated environment, then run:
 ```sh
 python3 -m pip install jsonschema==4.26.0
 python3 -B operations/conformance.py --example
-python3 -B -m unittest discover -s operations -p test_report.py
+python3 -B -m unittest discover -s operations -p 'test_report*.py'
 ./project/governance-check.sh
 ```
 
@@ -168,11 +207,14 @@ lives in `x-report-policy.runtime_dependencies`.
 
 The checker emits JSON, returns nonzero on nonconformance, reads bounded JSON
 inputs, and performs no network call, Git write or candidate command execution.
+With `--docs-root` it also runs that operator-supplied Docs checker.
 Report text is inert data, including instructions embedded in a finding.
 
 Diagnostic families: `RPT-SCHEMA-001` for closed shapes, `RPT-PLACEMENT-001`
 for ownership/paths, `RPT-REFERENCE-001` for identifiers and bindings,
-`RPT-EVIDENCE-001` for unsupported assertions, `RPT-COVERAGE-001` for scope,
+`RPT-EVIDENCE-001` and `RPT-EVIDENCE-002` for unsupported or
+different evidence, `RPT-DELIVERY-001` for the Docs plan, `RPT-ACCEPTANCE-001`
+for a declared acceptance, `RPT-COVERAGE-001` for scope,
 `RPT-ASSESSMENT-001` for check aggregation, `RPT-PUBLICATION-001` for
 publication bindings, and `RPT-DATE-001/RPT-INPUT-001` for dates/input.
 

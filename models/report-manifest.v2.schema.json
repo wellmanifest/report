@@ -1,0 +1,284 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wellmanifest.com/schemas/report-manifest/v2",
+  "title": "Wellmanifest report manifest v2",
+  "description": "Report declaration bound to a Docs delivery plan. Unchanged fields refer to manifest v1. Nothing here grants authority.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "id",
+    "version",
+    "title",
+    "owner",
+    "kind",
+    "created",
+    "updated",
+    "review_after",
+    "status",
+    "authority",
+    "document",
+    "scope",
+    "assessment",
+    "findings",
+    "evidence",
+    "limitations",
+    "next_actions",
+    "redaction",
+    "publication",
+    "coverage",
+    "checks",
+    "delivery",
+    "acceptance"
+  ],
+  "properties": {
+    "schema": {
+      "const": "wellmanifest.report/manifest/v2"
+    },
+    "id": {
+      "$ref": "https://wellmanifest.com/schemas/report-manifest/v1#/properties/id"
+    },
+    "version": {
+      "$ref": "https://wellmanifest.com/schemas/report-manifest/v1#/properties/version"
+    },
+    "title": {
+      "$ref": "https://wellmanifest.com/schemas/report-manifest/v1#/properties/title"
+    },
+    "owner": {
+      "$ref": "https://wellmanifest.com/schemas/report-manifest/v1#/properties/owner"
+    },
+    "kind": {
+      "$ref": "https://wellmanifest.com/schemas/report-manifest/v1#/properties/kind"
+    },
+    "created": {
+      "$ref": "https://wellmanifest.com/schemas/report-manifest/v1#/properties/created"
+    },
+    "updated": {
+      "$ref": "https://wellmanifest.com/schemas/report-manifest/v1#/properties/updated"
+    },
+    "review_after": {
+      "$ref": "https://wellmanifest.com/schemas/report-manifest/v1#/properties/review_after"
+    },
+    "status": {
+      "$ref": "https://wellmanifest.com/schemas/report-manifest/v1#/properties/status"
+    },
+    "authority": {
+      "$ref": "https://wellmanifest.com/schemas/report-manifest/v1#/properties/authority"
+    },
+    "document": {
+      "$ref": "https://wellmanifest.com/schemas/report-manifest/v1#/properties/document"
+    },
+    "scope": {
+      "$ref": "https://wellmanifest.com/schemas/report-manifest/v1#/properties/scope"
+    },
+    "assessment": {
+      "$ref": "https://wellmanifest.com/schemas/report-manifest/v1#/properties/assessment"
+    },
+    "findings": {
+      "$ref": "https://wellmanifest.com/schemas/report-manifest/v1#/properties/findings"
+    },
+    "evidence": {
+      "$ref": "https://wellmanifest.com/schemas/report-manifest/v1#/properties/evidence"
+    },
+    "limitations": {
+      "$ref": "https://wellmanifest.com/schemas/report-manifest/v1#/properties/limitations"
+    },
+    "next_actions": {
+      "$ref": "https://wellmanifest.com/schemas/report-manifest/v1#/properties/next_actions"
+    },
+    "redaction": {
+      "$ref": "https://wellmanifest.com/schemas/report-manifest/v1#/properties/redaction"
+    },
+    "publication": {
+      "$ref": "https://wellmanifest.com/schemas/report-manifest/v1#/properties/publication"
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "unit",
+        "expected",
+        "observed",
+        "checks"
+      ],
+      "properties": {
+        "state": {
+          "$ref": "https://wellmanifest.com/schemas/report-manifest/v1#/properties/coverage/properties/state"
+        },
+        "unit": {
+          "$ref": "https://wellmanifest.com/schemas/report-manifest/v1#/properties/coverage/properties/unit"
+        },
+        "expected": {
+          "$ref": "https://wellmanifest.com/schemas/report-manifest/v1#/properties/coverage/properties/expected"
+        },
+        "observed": {
+          "$ref": "https://wellmanifest.com/schemas/report-manifest/v1#/properties/coverage/properties/observed"
+        },
+        "checks": {
+          "type": "object",
+          "description": "Must equal the results listed in checks.",
+          "additionalProperties": false,
+          "required": [
+            "PASS",
+            "FAIL",
+            "SKIP",
+            "NOT_RUN"
+          ],
+          "properties": {
+            "PASS": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "FAIL": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "SKIP": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "NOT_RUN": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "checks": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "subject_id",
+          "result",
+          "execution",
+          "reason",
+          "evidence_ids"
+        ],
+        "properties": {
+          "name": {
+            "$ref": "https://wellmanifest.com/schemas/report-manifest/v1#/properties/checks/items/properties/name"
+          },
+          "subject_id": {
+            "$ref": "https://wellmanifest.com/schemas/report-manifest/v1#/properties/checks/items/properties/subject_id"
+          },
+          "result": {
+            "$ref": "https://wellmanifest.com/schemas/report-manifest/v1#/properties/checks/items/properties/result"
+          },
+          "reason": {
+            "$ref": "https://wellmanifest.com/schemas/report-manifest/v1#/properties/checks/items/properties/reason"
+          },
+          "evidence_ids": {
+            "$ref": "https://wellmanifest.com/schemas/report-manifest/v1#/properties/checks/items/properties/evidence_ids"
+          },
+          "execution": {
+            "description": "PASS and FAIL are real or simulated. SKIP and NOT_RUN are none or blocked. A simulated PASS never makes a report pass.",
+            "enum": [
+              "real",
+              "simulated",
+              "none",
+              "blocked"
+            ]
+          }
+        }
+      }
+    },
+    "delivery": {
+      "type": "object",
+      "description": "Unchanged plan and digest from the Docs check.py --prepare result. Docs owns the plan's shape and meaning.",
+      "additionalProperties": false,
+      "required": [
+        "plan",
+        "plan_sha256"
+      ],
+      "properties": {
+        "plan": {
+          "type": "object",
+          "required": [
+            "schema",
+            "repository",
+            "owner",
+            "scope",
+            "kind",
+            "id",
+            "path",
+            "index",
+            "standard_revision",
+            "policy_sha256"
+          ],
+          "properties": {
+            "schema": {
+              "const": "wellmanifest.docs/delivery-plan/v1"
+            },
+            "scope": {
+              "enum": [
+                "repository",
+                "organization"
+              ]
+            },
+            "standard_revision": {
+              "$ref": "https://wellmanifest.com/schemas/report-manifest/v1#/$defs/revision"
+            },
+            "policy_sha256": {
+              "$ref": "https://wellmanifest.com/schemas/report-manifest/v1#/$defs/digest"
+            }
+          }
+        },
+        "plan_sha256": {
+          "$ref": "https://wellmanifest.com/schemas/report-manifest/v1#/$defs/digest"
+        }
+      }
+    },
+    "acceptance": {
+      "type": "object",
+      "description": "Declared independent acceptance. This checker never verifies it.",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "reference"
+      ],
+      "properties": {
+        "state": {
+          "enum": [
+            "not_requested",
+            "pending",
+            "attested"
+          ]
+        },
+        "reference": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^receipt:sha256:[0-9a-f]{64}$"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "x-report-policy": {
+    "schema": "wellmanifest.report/policy/v2",
+    "id": "wellmanifest/report",
+    "status": "proposed",
+    "manifest_schema": "wellmanifest.report/manifest/v2",
+    "authority": "none",
+    "dependencies": {
+      "docs": {
+        "repository": "wellmanifest/docs",
+        "plan_schema": "wellmanifest.docs/delivery-plan/v1",
+        "minimum_version": "0.7.0",
+        "pin": "The consumer's Docs adoption selects the revision and policy digest. No policy copy is kept here.",
+        "responsibility": "Docs decides owner, path, index and document format."
+      }
+    },
+    "historical": "Manifest v1 stays valid and readable with its own Docs 0.1.1 pin. New reports use v2."
+  }
+}
