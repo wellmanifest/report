@@ -1,0 +1,72 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-012",
+  "summary": "Release wellmanifest/report 0.2.0 with manifest v2",
+  "workstream": "integration",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-012/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "VERSION"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "59b03080f61b3f5fa05ea6f919ada33107f5578a",
+    "targetBranch": "main",
+    "outcome": "VERSION names the state with report manifest v2 as 0.2.0, so that adopters can refer to it.",
+    "nonGoals": [
+      "Do not modify report schemas or validation logic beyond release version"
+    ],
+    "complexity": "XS",
+    "estimatedMinutes": 10,
+    "budgets": {
+      "maxAffectedComponents": 1,
+      "maxImplementationFiles": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Raise the minor version. Manifest v2 is an addition and manifest v1 stays valid (ticket-011).",
+      "components": [
+        {
+          "name": "release-version",
+          "paths": [
+            "VERSION"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit to restore 0.1.1."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q operations",
+          "./project/governance-check.sh"
+        ],
+        "evidence": "54 tests pass, 3 are skipped. The governance gate passes."
+      }
+    ]
+  }
+}
