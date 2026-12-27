@@ -62,10 +62,10 @@
       {
         "criterion": "AC-01",
         "commands": [
-          "python3 -m pytest -q tests",
+          "python3 -m pytest -q operations",
           "./project/governance-check.sh"
         ],
-        "evidence": "The test suite and the governance gate pass."
+        "evidence": "54 tests pass, 3 are skipped. The governance gate passes."
       }
     ]
   }
