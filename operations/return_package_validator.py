@@ -5,7 +5,7 @@ Combines four fail-closed, non-authoritative checks over a return bundle ZIP:
 1. Bundle manifest and SHA-256 artifact verification via ``return_bundle.verify_return_bundle_zip``.
 2. Scope secret/host-path leak audit and ``visibility/v1`` / ``export/v1`` validation.
 3. Report conformance validation via ``conformance.validate`` (v2 / v1 / acceptance).
-4. URG ``gap/v1alpha2`` and ``assessment/v1alpha1`` structural validation.
+4. URG ``gap/v1alpha2``, ``assessment/v1alpha1`` and criterion report structural validation.
 
 Never mutates repository state and never grants execution, import, or acceptance authority.
 """
@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 try:
+    from . import criterion_report
     from .conformance import validate as validate_report
     from .report_io import ContractError, decode, parse_iso_date, read_regular_file
     from .return_bundle import (
@@ -31,6 +32,7 @@ try:
         verify_return_bundle_zip,
     )
 except ImportError:  # pragma: no cover - direct script / operations sys.path import
+    import criterion_report
     from conformance import validate as validate_report
     from report_io import ContractError, decode, parse_iso_date, read_regular_file
     from return_bundle import (
@@ -326,7 +328,7 @@ def validate_return_package(
     max_uncompressed_bytes: int = MAX_BUNDLE_UNCOMPRESSED_BYTES,
     today: date | str | None = None,
 ) -> dict[str, Any]:
-    """Validate a return bundle ZIP across manifest, Scope, Report v2, and URG v1alpha2."""
+    """Validate a return bundle ZIP across manifest, Scope, Report v2, and supported URG artifacts."""
     parsed_today: date | None
     if today is None:
         parsed_today = None
@@ -422,9 +424,14 @@ def validate_return_package(
                     codes = _validate_urg_gap(payload, expected_scope=expected_scope)
                 elif schema == URG_ASSESSMENT_SCHEMA:
                     codes = _validate_urg_assessment(payload)
+                elif schema in criterion_report.SCHEMAS:
+                    codes = criterion_report.validate_criterion_report(payload)
                 else:
                     codes = ["urg_unsupported_schema"]
-                urg_artifacts.append({"path": rel_path, "schema": schema, "codes": codes})
+                artifact = {"path": rel_path, "schema": schema, "codes": codes}
+                if schema in criterion_report.SCHEMAS and not codes:
+                    artifact["source_status"] = payload["status"]
+                urg_artifacts.append(artifact)
                 urg_findings.extend(codes)
 
     scope_unique = sorted(set(scope_findings))
