@@ -1,0 +1,82 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-040",
+  "summary": "Support 9th URG assessment markdown schema across report validators",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-040/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "operations/return_package_validator.py",
+    "operations/test_urg_markdown_receipt.py",
+    "operations/test_urg_markdown_receipts.py",
+    "operations/urg_markdown_receipt.py",
+    "operations/urg_markdown_receipts.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "dd64e949c60c38f92504c14220ff146e1852a88c",
+    "targetBranch": "main",
+    "outcome": "Register the 9th URG Markdown schema wellmanifest.urg/assessment-markdown/v1alpha1 (from wellmanifest/urg#42 / 4a36168) across both operations/urg_markdown_receipt.py (wired into return_package_validator.py) and standalone operations/urg_markdown_receipts.py with exact 9/9 parity and unit/E2E tests.",
+    "nonGoals": [
+      "Modifying operations/dockuri.json or changing validation rules for the 8 prior URG Markdown schemas."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 15,
+    "budgets": {
+      "maxImplementationFiles": 5,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Support assessment-markdown/v1alpha1 (assessment_digest, state in unknown/access_denied/partial/resolved/contradicted, boolean authority/execution_allowed=false, HOLD) in both URG Markdown receipt validators while keeping every operations/*.py file strictly under 500 lines.",
+      "components": [
+        {
+          "name": "urg-markdown-receipt-validators",
+          "paths": [
+            "operations/urg_markdown_receipt.py",
+            "operations/test_urg_markdown_receipt.py",
+            "operations/urg_markdown_receipts.py",
+            "operations/test_urg_markdown_receipts.py",
+            "operations/return_package_validator.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Expose URG_ASSESSMENT_MARKDOWN_SCHEMA and URG_ASSESSMENT_ALLOWED_STATES across report URG Markdown receipt validators."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s operations -p 'test_*.py'",
+          "PYTHONDONTWRITEBYTECODE=1 ./project/governance-check.sh"
+        ],
+        "evidence": "project/ticket-040/README.md"
+      }
+    ]
+  }
+}
