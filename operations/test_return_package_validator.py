@@ -306,6 +306,140 @@ class ReturnPackageValidatorTests(unittest.TestCase):
             self.assertIn("urg_gap_invalid", res["findings"])
             self.assertIn("urg_scope_mismatch", res["findings"])
 
+    def test_valid_urg_markdown_receipts_pass(self) -> None:
+        import hashlib
+
+        md_text = "# Text-Gap Source Resolution\n\n- status: `HOLD`\n"
+        md_digest = "sha256:" + hashlib.sha256(md_text.encode("utf-8")).hexdigest()
+        rep_digest = "sha256:" + "a" * 64
+
+        text_gap_inline = {
+            "schema": "wellmanifest.urg/text-gap-source-resolution-markdown/v1alpha1",
+            "valid": True,
+            "status": "HOLD",
+            "report_digest": rep_digest,
+            "markdown_digest": md_digest,
+            "markdown": md_text,
+            "authority": "advisory_only",
+            "grants_execution_authority": False,
+            "auto_reopen_done_cards": False,
+            "blanket_import_allowed": False,
+            "auto_import": False,
+            "acceptance_granted": False,
+            "production_gate": "HOLD",
+            "promotes_criteria": 0,
+        }
+        text_gap_sidecar = {
+            "schema": "wellmanifest.urg/text-gap-source-resolution-markdown/v1alpha1",
+            "valid": True,
+            "status": "HOLD",
+            "report_digest": rep_digest,
+            "markdown_digest": md_digest,
+            "authority": "advisory_only",
+            "grants_execution_authority": False,
+            "auto_reopen_done_cards": False,
+            "blanket_import_allowed": False,
+            "auto_import": False,
+            "acceptance_granted": False,
+            "production_gate": "HOLD",
+            "promotes_criteria": 0,
+            "bytes": len(md_text.encode("utf-8")),
+            "deterministic": True,
+        }
+        ext_md = "# External Source-Index Verification\n\n- status: `HOLD`\n"
+        ext_digest = "sha256:" + hashlib.sha256(ext_md.encode("utf-8")).hexdigest()
+        ext_receipt = {
+            "schema": "wellmanifest.urg/external-source-index-verification-markdown/v1alpha1",
+            "valid": True,
+            "status": "HOLD",
+            "report_digest": rep_digest,
+            "markdown_digest": ext_digest,
+            "markdown": ext_md,
+            "authority": "advisory_only",
+            "grants_execution_authority": False,
+            "self_authenticating_accepted": False,
+            "task_level_promotion_allowed": False,
+            "auto_import": False,
+            "acceptance_granted": False,
+            "production_gate": "HOLD",
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            bundle = _write_bundle(
+                Path(tmp),
+                {
+                    "urg/text-gap-inline.json": _json_bytes(text_gap_inline),
+                    "urg/text-gap-sidecar.json": _json_bytes(text_gap_sidecar),
+                    "urg/ext-source.json": _json_bytes(ext_receipt),
+                },
+            )
+            res = validate_return_package(bundle, expected_scope=SCOPE, expected_audience="client")
+            self.assertEqual(res["status"], "PASS", res)
+            self.assertEqual(res["findings"], [])
+            urg_check = res["checks"]["urg_v1alpha2"]
+            self.assertEqual(urg_check["artifact_count"], 3)
+            self.assertTrue(all(a["codes"] == [] and a["source_status"] == "HOLD" for a in urg_check["artifacts"]))
+
+    def test_urg_markdown_receipt_tampered_and_invalid_invariants_fail(self) -> None:
+        import hashlib
+
+        md_text = "# Text-Gap Source Resolution\n"
+        md_digest = "sha256:" + hashlib.sha256(md_text.encode("utf-8")).hexdigest()
+        base = {
+            "schema": "wellmanifest.urg/text-gap-source-resolution-markdown/v1alpha1",
+            "valid": True,
+            "status": "HOLD",
+            "report_digest": "sha256:" + "b" * 64,
+            "markdown_digest": md_digest,
+            "authority": "advisory_only",
+            "grants_execution_authority": False,
+            "auto_reopen_done_cards": False,
+            "blanket_import_allowed": False,
+            "auto_import": False,
+            "acceptance_granted": False,
+            "production_gate": "HOLD",
+            "promotes_criteria": 0,
+        }
+        tampered = dict(base, markdown="# Tampered\n")
+        failed = dict(base, status="FAIL")
+        bad_cases = [
+            dict(base, acceptance_granted=True),
+            dict(base, grants_execution_authority=True),
+            dict(base, production_gate="PASS"),
+            dict(base, promotes_criteria=1),
+            dict(base, valid=False),
+            {
+                "schema": "wellmanifest.urg/external-source-index-verification-markdown/v1alpha1",
+                "valid": True,
+                "status": "HOLD",
+                "report_digest": "sha256:" + "b" * 64,
+                "markdown_digest": md_digest,
+                "authority": "advisory_only",
+                "grants_execution_authority": False,
+                "self_authenticating_accepted": True,
+                "task_level_promotion_allowed": False,
+                "auto_import": False,
+                "acceptance_granted": False,
+                "production_gate": "HOLD",
+            },
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            b_tampered = _write_bundle(tmp_path, {"urg/t.json": _json_bytes(tampered)}, name="tampered.zip")
+            r_tampered = validate_return_package(b_tampered, expected_scope=SCOPE, expected_audience="client")
+            self.assertEqual(r_tampered["status"], "FAIL")
+            self.assertIn("urg_markdown_digest_mismatch", r_tampered["findings"])
+
+            b_failed = _write_bundle(tmp_path, {"urg/f.json": _json_bytes(failed)}, name="failed.zip")
+            r_failed = validate_return_package(b_failed, expected_scope=SCOPE, expected_audience="client")
+            self.assertEqual(r_failed["status"], "FAIL")
+            self.assertIn("urg_markdown_receipt_failed", r_failed["findings"])
+
+            for idx, payload in enumerate(bad_cases):
+                b_bad = _write_bundle(tmp_path, {"urg/bad.json": _json_bytes(payload)}, name=f"bad-{idx}.zip")
+                r_bad = validate_return_package(b_bad, expected_scope=SCOPE, expected_audience="client")
+                self.assertEqual(r_bad["status"], "FAIL", (idx, r_bad))
+                self.assertIn("urg_markdown_receipt_invalid", r_bad["findings"], (idx, r_bad))
+
 
 if __name__ == "__main__":
     unittest.main()
