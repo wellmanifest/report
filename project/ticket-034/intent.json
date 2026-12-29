@@ -23,5 +23,58 @@
   "stacks": [],
   "dependsOn": [],
   "conflictsWith": [],
-  "integrationTicket": null
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "5ade0b9eead1ca01aa7de7be637661501e7f6aa4",
+    "targetBranch": "main",
+    "outcome": "Extract validate_urg_markdown_receipt and URG Markdown receipt schema constants from operations/return_package_validator.py (499 -> 475 lines) into operations/urg_markdown_receipt.py (102 lines) and support the 6th URG Markdown schema wellmanifest.urg/criterion-evidence-file-audit-markdown/v1alpha1 (from wellmanifest/urg#36/#37) with unit and bundle integration tests.",
+    "nonGoals": [
+      "Modifying operations/dockuri.json or changing validation rules for the 5 prior URG Markdown schemas."
+    ],
+    "complexity": "M",
+    "estimatedMinutes": 25,
+    "budgets": {
+      "maxImplementationFiles": 4,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Stdlib-only helper module operations/urg_markdown_receipt.py imported by operations/return_package_validator.py (keeping every operations/*.py file strictly under 500 lines) with fail-closed HOLD, boolean authority, digest, and non-promotion checks.",
+      "components": [
+        {
+          "name": "urg-markdown-receipt-validator",
+          "paths": [
+            "operations/urg_markdown_receipt.py",
+            "operations/test_urg_markdown_receipt.py",
+            "operations/return_package_validator.py",
+            "operations/test_return_package_validator.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Expose operations/urg_markdown_receipt.py:validate_urg_markdown_receipt and URG_CRITERION_FILE_AUDIT_MARKDOWN_SCHEMA; re-exported via operations/return_package_validator.py."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s operations -p 'test_*.py'",
+          "PYTHONDONTWRITEBYTECODE=1 ./project/governance-check.sh"
+        ],
+        "evidence": "project/ticket-034/README.md"
+      }
+    ]
+  }
 }
