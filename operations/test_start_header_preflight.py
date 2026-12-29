@@ -13,6 +13,7 @@ if str(OPS_DIR) not in sys.path:
 
 from start_header_preflight import (
     START_HEADER_PREFLIGHT_SCHEMA,
+    render_start_header_preflight_markdown,
     validate_start_header_consistency,
 )
 
@@ -139,6 +140,51 @@ class StartHeaderPreflightTests(unittest.TestCase):
             )
             self.assertFalse(bad["valid"])
             self.assertIn(code, bad["findings"])
+
+    def test_render_start_header_preflight_markdown_deterministic_and_fail_closed(self) -> None:
+        manifest = self._manifest()
+        ok = validate_start_header_consistency(
+            manifest=manifest,
+            start_text="# r6.65 20261229-175237Z\nOnly base r6.64-171633Z.\n",
+        )
+        md = render_start_header_preflight_markdown(ok)
+        self.assertEqual(md, render_start_header_preflight_markdown(ok))
+        self.assertIn("# START Header Consistency Preflight", md)
+        self.assertIn("## Release & Base Lineage", md)
+        self.assertIn(ok["report_digest"], md)
+        self.assertIn("_none_", md)
+        self.assertIn("`production_gate`: `HOLD`", md)
+
+        hold = validate_start_header_consistency(
+            manifest=manifest,
+            start_text="# r6.64|pipe\nline\nOnly base r6.63-161415Z.\n",
+        )
+        hold_md = render_start_header_preflight_markdown(hold)
+        self.assertIn("- `status`: `HOLD`", hold_md)
+        self.assertIn("start_title_revision_mismatch", hold_md)
+        self.assertIn("start_base_header_mismatch", hold_md)
+        self.assertIn(r"# r6.64\|pipe", hold_md)
+
+        dup = validate_start_header_consistency(
+            manifest=manifest,
+            start_text="# r6.65 20261229-175237Z\nOnly base r6.64-171633Z.\n",
+            archive_sha256=H3,
+            acknowledged_archives=[{"archive_sha256": H3, "target_release": "r6.65"}],
+        )
+        dup_md = render_start_header_preflight_markdown(dup)
+        self.assertIn("- `status`: `DUPLICATE`", dup_md)
+        self.assertIn("duplicate_archive_sha", dup_md)
+
+        for bad in (
+            {**ok, "schema": "wrong/v1"},
+            {**ok, "report_digest": "0" * 64},
+            {**ok, "production_gate": "GO"},
+            {**ok, "extra": "s" + "k-" + ("A" * 24)},
+            {**ok, "extra": "/h" + "ome/alice/atlas"},
+            {**ok, "extra": "4111" + (" 1111" * 3)},
+        ):
+            with self.assertRaises(ValueError):
+                render_start_header_preflight_markdown(bad)
 
 
 if __name__ == "__main__":

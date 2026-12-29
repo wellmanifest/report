@@ -214,3 +214,88 @@ def validate_start_header_consistency(
         "acceptance_granted": False,
         "production_gate": "HOLD",
     }
+
+
+def _md_cell(value: Any) -> str:
+    if value is None:
+        return "-"
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (list, tuple)):
+        text = ", ".join(_md_cell(item) for item in value)
+        return text if text else "-"
+    text = str(value).replace("\r", " ").replace("\n", " ").replace("|", r"\|").strip()
+    return text if text else "-"
+
+
+def render_start_header_preflight_markdown(report: Mapping[str, Any]) -> str:
+    """Render a START header preflight report as deterministic read-only Markdown."""
+    if not isinstance(report, Mapping) or report.get("schema") != START_HEADER_PREFLIGHT_SCHEMA:
+        raise ValueError("invalid_report_schema")
+    if (
+        report.get("authority") != "advisory_only"
+        or report.get("execution_allowed") is not False
+        or report.get("auto_import") is not False
+        or report.get("acceptance_granted") is not False
+        or report.get("production_gate") != "HOLD"
+    ):
+        raise ValueError("hold_invariants_violated")
+    sec_findings: list[str] = []
+    _scan_payload(report, sec_findings)
+    if sec_findings:
+        raise ValueError("security_hygiene_violation:" + ",".join(sorted(set(sec_findings))))
+
+    valid = report.get("valid")
+    status = report.get("status")
+    refuse_missing_base = report.get("refuse_missing_base")
+    findings = report.get("findings")
+    digest = report.get("report_digest")
+    if (
+        not isinstance(valid, bool)
+        or status not in {"QUALIFIED", "DUPLICATE", "HOLD"}
+        or not isinstance(refuse_missing_base, bool)
+        or isinstance(findings, (str, bytes))
+        or not isinstance(findings, Sequence)
+        or not all(isinstance(item, str) for item in findings)
+        or not _is_hex64(digest)
+    ):
+        raise ValueError("invalid_report_structure")
+
+    body = {
+        "schema": START_HEADER_PREFLIGHT_SCHEMA,
+        "valid": valid,
+        "status": status,
+        "target_release": report.get("target_release"),
+        "revision_timestamp_utc": report.get("revision_timestamp_utc"),
+        "base_release": report.get("base_release"),
+        "base_revision_timestamp_utc": report.get("base_revision_timestamp_utc"),
+        "expected_start_header": report.get("expected_start_header"),
+        "observed_start_header": report.get("observed_start_header"),
+        "lineage_classification": report.get("lineage_classification"),
+        "refuse_missing_base": refuse_missing_base,
+        "findings": list(findings),
+    }
+    if _canonical_sha256_hex(body) != digest:
+        raise ValueError("report_digest_mismatch")
+
+    flines = "\n".join(f"- `{_md_cell(code)}`" for code in findings) if findings else "_none_"
+    return "\n".join([
+        "# START Header Consistency Preflight", "",
+        f"- `status`: `{_md_cell(status)}` | `valid`: `{_md_cell(valid)}`",
+        f"- `lineage_classification`: `{_md_cell(body['lineage_classification'])}` | `refuse_missing_base`: `{_md_cell(refuse_missing_base)}`",
+        f"- `report_digest`: `{digest}`",
+        "- `production_gate`: `HOLD`", "",
+        "## Release & Base Lineage", "",
+        "| Field | Value |", "| --- | --- |",
+        f"| `target_release` | `{_md_cell(body['target_release'])}` |",
+        f"| `revision_timestamp_utc` | `{_md_cell(body['revision_timestamp_utc'])}` |",
+        f"| `base_release` | `{_md_cell(body['base_release'])}` |",
+        f"| `base_revision_timestamp_utc` | `{_md_cell(body['base_revision_timestamp_utc'])}` |",
+        f"| `expected_start_header` | `{_md_cell(body['expected_start_header'])}` |",
+        f"| `observed_start_header` | `{_md_cell(body['observed_start_header'])}` |", "",
+        "## Findings", "", flines, "",
+        "## Authority Boundaries", "",
+        "- `authority`: `advisory_only`", "- `execution_allowed`: `false`",
+        "- `auto_import`: `false`", "- `acceptance_granted`: `false`",
+        "- `production_gate`: `HOLD`", "",
+    ])
