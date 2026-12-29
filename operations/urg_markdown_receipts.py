@@ -35,6 +35,7 @@ URG_MARKDOWN_RECEIPT_BATCH_SCHEMA = (
 )
 _SHA256_PREFIXED_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 _URG_GAP_URN_RE = re.compile(r"^urn:uritime:gap:[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$")
+_URG_URI_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:[!#-;=?-\[\]_a-z~]+$")
 
 SUPPORTED_URG_MARKDOWN_SCHEMAS: dict[str, dict[str, Any]] = {
     "wellmanifest.urg/text-gap-source-resolution-markdown/v1alpha1": {
@@ -159,6 +160,19 @@ SUPPORTED_URG_MARKDOWN_SCHEMAS: dict[str, dict[str, Any]] = {
             "production_gate": "HOLD",
         },
     },
+    "wellmanifest.urg/evidence-record-markdown/v1alpha1": {
+        "digest_key": "evidence_digest",
+        "status_key": "outcome",
+        "statuses": frozenset({"observed", "access_denied"}),
+        "evidence_id_required": True,
+        "constants": {
+            "authority": False,
+            "auto_import": False,
+            "execution_allowed": False,
+            "acceptance_granted": False,
+            "production_gate": "HOLD",
+        },
+    },
 }
 
 
@@ -191,6 +205,10 @@ def validate_urg_markdown_receipt(receipt: Mapping[str, Any]) -> dict[str, Any]:
                     _add_finding(findings, "invalid_gap_id")
                 receipt_status = "gap_definition"
             else:
+                if spec.get("evidence_id_required"):
+                    raw_ev_id = receipt.get("evidence_id")
+                    if not isinstance(raw_ev_id, str) or not _URG_URI_RE.fullmatch(raw_ev_id):
+                        _add_finding(findings, "invalid_evidence_id")
                 raw_status = receipt.get(spec.get("status_key", "status"))
                 receipt_status = raw_status if isinstance(raw_status, str) else ""
                 if receipt_status not in spec["statuses"]:
