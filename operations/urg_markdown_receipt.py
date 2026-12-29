@@ -19,6 +19,7 @@ URG_EVIDENCE_JOIN_MARKDOWN_SCHEMA = "wellmanifest.urg/evidence-join-qualificatio
 URG_GAP_PRIORITY_MARKDOWN_SCHEMA = "wellmanifest.urg/planfile-gap-priority-markdown/v1alpha1"
 URG_EVIDENCE_READBACK_MARKDOWN_SCHEMA = "wellmanifest.urg/evidence-gaps-readback-markdown/v1alpha1"
 URG_CRITERION_FILE_AUDIT_MARKDOWN_SCHEMA = "wellmanifest.urg/criterion-evidence-file-audit-markdown/v1alpha1"
+URG_CRITERION_GAPS_MARKDOWN_SCHEMA = "wellmanifest.urg/criterion-evidence-gaps-markdown/v1alpha1"
 
 URG_MARKDOWN_RECEIPT_SCHEMAS = frozenset({
     URG_TEXT_GAP_MARKDOWN_SCHEMA,
@@ -27,11 +28,13 @@ URG_MARKDOWN_RECEIPT_SCHEMAS = frozenset({
     URG_GAP_PRIORITY_MARKDOWN_SCHEMA,
     URG_EVIDENCE_READBACK_MARKDOWN_SCHEMA,
     URG_CRITERION_FILE_AUDIT_MARKDOWN_SCHEMA,
+    URG_CRITERION_GAPS_MARKDOWN_SCHEMA,
 })
 URG_MARKDOWN_ALLOWED_STATUSES = frozenset({"PASS", "HOLD", "UNKNOWN", "QUALIFIED"})
 _BOOL_AUTHORITY_SCHEMAS = frozenset({
     URG_EVIDENCE_READBACK_MARKDOWN_SCHEMA,
     URG_CRITERION_FILE_AUDIT_MARKDOWN_SCHEMA,
+    URG_CRITERION_GAPS_MARKDOWN_SCHEMA,
 })
 _URG_SHA256_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 
