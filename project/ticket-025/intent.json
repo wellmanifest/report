@@ -1,0 +1,77 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-025",
+  "summary": "Add Atlas r6.64 read-only incremental readback and lineage qualifier",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-025/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "operations/incremental_readback.py",
+    "operations/test_incremental_readback.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "13aacd6fcbfb60ef575304a561f58a4d511bd812",
+    "targetBranch": "main",
+    "outcome": "Add stdlib-only fail-closed operations/incremental_readback.py (wellmanifest.report/incremental-readback-qualification/v1) implementing Atlas r6.64 READBACK-EFFICIENCY.md lineage classification, base/version checks, receipt separation, byte-savings metrics, projection parity, and security scans, plus unit tests.",
+    "nonGoals": [
+      "Modifying operations/dockuri.json or operations/test_dockuri_manifest.py while ticket-024 remains on disk.",
+      "Creating a new transport, DSL, or execution authority."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 20,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Pure stdlib-only qualifier matching wellmanifest/report operations/* conventions and 64-hex report_digest.",
+      "components": [
+        {
+          "name": "incremental-readback-qualifier",
+          "paths": [
+            "operations/incremental_readback.py",
+            "operations/test_incremental_readback.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Expose operations/incremental_readback.py:qualify_incremental_readback."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s operations -p 'test_*.py' -v",
+          "PYTHONDONTWRITEBYTECODE=1 ./project/governance-check.sh"
+        ],
+        "evidence": "project/ticket-025/README.md"
+      }
+    ]
+  }
+}
