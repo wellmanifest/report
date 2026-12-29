@@ -390,3 +390,101 @@ def qualify_incremental_readback(
         "acceptance_granted": False,
         "production_gate": "HOLD",
     }
+
+
+def _req_nn(m: Mapping[str, Any], k: str) -> int:
+    v = m.get(k)
+    if not _is_nonneg_int(v):
+        raise ValueError(f"invalid_report_field:{k}")
+    return int(v)
+
+
+def render_incremental_readback_markdown(report: Mapping[str, Any]) -> str:
+    """Render an incremental readback qualification report as deterministic Markdown."""
+    if not isinstance(report, Mapping):
+        raise ValueError("invalid_report_type")
+    if report.get("schema") != INCREMENTAL_READBACK_SCHEMA:
+        raise ValueError("invalid_report_schema")
+    if (
+        report.get("authority") != "advisory_only"
+        or report.get("execution_allowed") is not False
+        or report.get("auto_import") is not False
+        or report.get("acceptance_granted") is not False
+        or report.get("production_gate") != "HOLD"
+    ):
+        raise ValueError("hold_invariants_violated")
+    sec_findings: list[str] = []
+    _scan_payload(report, sec_findings)
+    if sec_findings:
+        raise ValueError("security_hygiene_violation:" + ",".join(sorted(set(sec_findings))))
+
+    valid, status, lineage = report.get("valid"), report.get("status"), report.get("lineage_classification")
+    req_full, full_vs_inc, digest = report.get("request_full_snapshot"), report.get("full_vs_incremental_exact_match"), report.get("report_digest")
+    receipts, efficiency, counts, findings = report.get("receipts_summary"), report.get("efficiency_metrics"), report.get("counts_summary"), report.get("findings")
+    if (
+        not isinstance(valid, bool)
+        or status not in {"QUALIFIED", "DUPLICATE", "HOLD"}
+        or not _is_nonempty_str(lineage)
+        or not isinstance(req_full, bool)
+        or not isinstance(receipts, Mapping)
+        or not isinstance(efficiency, Mapping)
+        or not isinstance(counts, Mapping)
+        or (full_vs_inc is not None and not isinstance(full_vs_inc, bool))
+        or isinstance(findings, (str, bytes))
+        or not isinstance(findings, Sequence)
+        or not all(isinstance(f, str) for f in findings)
+        or not _is_hex64(digest)
+    ):
+        raise ValueError("invalid_report_structure")
+
+    body = {
+        "schema": report["schema"], "valid": valid, "status": status,
+        "lineage_classification": lineage, "request_full_snapshot": req_full,
+        "receipts_summary": receipts, "efficiency_metrics": efficiency,
+        "counts_summary": counts, "full_vs_incremental_exact_match": full_vs_inc,
+        "findings": list(findings),
+    }
+    if _canonical_sha256_hex(body) != digest:
+        raise ValueError("report_digest_mismatch")
+
+    ratio = efficiency.get("savings_ratio")
+    if not isinstance(ratio, (int, float)) or isinstance(ratio, bool) or ratio < 0:
+        raise ValueError("invalid_report_field:savings_ratio")
+    elapsed = efficiency.get("merge_to_accepted_seconds")
+    if elapsed is None:
+        elapsed_str = "null"
+    elif isinstance(elapsed, (int, float)) and not isinstance(elapsed, bool) and elapsed >= 0:
+        elapsed_str = str(elapsed)
+    else:
+        raise ValueError("invalid_report_field:merge_to_accepted_seconds")
+
+    fvi = "null" if full_vs_inc is None else str(full_vs_inc).lower()
+    flines = "\n".join(f"- `{c}`" for c in findings) if findings else "- none"
+    return "\n".join([
+        "# Incremental Readback Qualification", "",
+        f"- `status`: `{status}`", f"- `valid`: `{str(valid).lower()}`",
+        f"- `lineage_classification`: `{lineage}`", f"- `request_full_snapshot`: `{str(req_full).lower()}`",
+        f"- `full_vs_incremental_exact_match`: `{fvi}`", f"- `report_digest`: `{digest}`",
+        "- `production_gate`: `HOLD`", "",
+        "## Efficiency Metrics", "", "| Metric | Value |", "| --- | ---: |",
+        f"| `full_bytes` | {_req_nn(efficiency, 'full_bytes')} |",
+        f"| `delta_bytes` | {_req_nn(efficiency, 'delta_bytes')} |",
+        f"| `bytes_saved` | {_req_nn(efficiency, 'bytes_saved')} |",
+        f"| `savings_ratio` | {ratio} |",
+        f"| `duplicate_upload_count` | {_req_nn(efficiency, 'duplicate_upload_count')} |",
+        f"| `merge_to_accepted_seconds` | {elapsed_str} |", "",
+        "## Receipts Summary", "", "| Category | Count |", "| --- | ---: |",
+        f"| `total` | {_req_nn(receipts, 'total')} |",
+        f"| `fresh_count` | {_req_nn(receipts, 'fresh_count')} |",
+        f"| `inherited_count` | {_req_nn(receipts, 'inherited_count')} |",
+        f"| `invalid_count` | {_req_nn(receipts, 'invalid_count')} |", "",
+        "## Counts Summary (Separated)", "", "| Scope | Count |", "| --- | ---: |",
+        f"| `canonical` | {_req_nn(counts, 'canonical')} |",
+        f"| `expanded` | {_req_nn(counts, 'expanded')} |",
+        f"| `priority` | {_req_nn(counts, 'priority')} |",
+        f"| `accepted` | {_req_nn(counts, 'accepted')} |", "",
+        "## Findings", "", flines, "",
+        "## Authority Boundaries", "",
+        "- `authority`: `advisory_only`", "- `execution_allowed`: `false`",
+        "- `auto_import`: `false`", "- `acceptance_granted`: `false`", "- `production_gate`: `HOLD`", "",
+    ])
