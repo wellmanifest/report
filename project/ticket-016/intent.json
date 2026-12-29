@@ -1,0 +1,94 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-016",
+  "summary": "Add composite return-package validator and DockURI URI for GAP-REG-VALIDATE-RETURN-008",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P2",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-016/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "operations/return_package_validator.py",
+    "operations/dockuri.json",
+    "operations/test_return_package_validator.py",
+    "operations/test_dockuri_manifest.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "1401fb66d664a77b135d0bb67a3cafbad776527c",
+    "targetBranch": "main",
+    "outcome": "Add read-only composite return-package validator operations/return_package_validator.py and register proc://wellmanifest-report/validate-return-package/v1 in operations/dockuri.json for GAP-REG-VALIDATE-RETURN-008 without granting execution or import authority.",
+    "nonGoals": [
+      "Modifying existing report_io.py, return_bundle.py, conformance.py, models/, or VERSION.",
+      "Granting execution, auto-import, approval, or publication authority."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 25,
+    "budgets": {
+      "maxImplementationFiles": 4,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Compose existing verify_return_bundle_zip and conformance.validate with strict Scope secret/visibility/export checks and URG v1alpha2/v1alpha1 structural checks in pure stdlib operations/return_package_validator.py, registered in operations/dockuri.json as a read-only non-authoritative URI.",
+      "components": [
+        {
+          "name": "return-package-validator",
+          "paths": [
+            "operations/return_package_validator.py",
+            "operations/dockuri.json",
+            "operations/test_return_package_validator.py",
+            "operations/test_dockuri_manifest.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Register proc://wellmanifest-report/validate-return-package/v1 in operations/dockuri.json."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the ticket commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s operations -p 'test_return_package_validator.py' -v"
+        ],
+        "evidence": "operations/test_return_package_validator.py"
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s operations -p 'test_dockuri_manifest.py' -v"
+        ],
+        "evidence": "operations/dockuri.json"
+      },
+      {
+        "criterion": "AC-03",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s operations -p 'test_*.py' -v"
+        ],
+        "evidence": "operations/test_return_package_validator.py"
+      }
+    ]
+  }
+}
