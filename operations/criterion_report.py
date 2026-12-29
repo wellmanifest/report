@@ -145,3 +145,8 @@ def validate_criterion_report(payload):
     except (ValueError, KeyError, TypeError, OverflowError):
         return ["urg_criterion_invalid"]
     return []
+
+
+def validate_criterion_report_dockuri(payload):
+    """Expose the DockURI result object while keeping the validator's list API."""
+    return {"findings": validate_criterion_report(payload)}
