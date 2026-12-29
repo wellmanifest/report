@@ -1,0 +1,94 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-017",
+  "summary": "Add multi-agent consolidated readback receipt verifier and DockURI URI",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P2",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-017/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "operations/multi_agent_readback.py",
+    "operations/dockuri.json",
+    "operations/test_multi_agent_readback.py",
+    "operations/test_dockuri_manifest.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "35a38384ec373f2e051ea714b0f120469174a026",
+    "targetBranch": "main",
+    "outcome": "Add pure multi-agent readback receipt consolidator operations/multi_agent_readback.py and register proc://wellmanifest-report/consolidate-multi-agent-readback/v1 in operations/dockuri.json for Atlas r6.53 P4 without granting execution or import authority.",
+    "nonGoals": [
+      "Modifying existing report_io.py, return_bundle.py, conformance.py, return_package_validator.py, models/, or VERSION.",
+      "Granting execution, auto-import, approval, or publication authority."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 25,
+    "budgets": {
+      "maxImplementationFiles": 4,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Reuse canonical_sha256 and safe_path in a pure stdlib consolidator under operations/multi_agent_readback.py (< 500 lines) with eventId deduplication, conflict preservation, independent verifier enforcement, explicit partial coverage, and non-authoritative DockURI catalog registration.",
+      "components": [
+        {
+          "name": "multi-agent-readback",
+          "paths": [
+            "operations/multi_agent_readback.py",
+            "operations/dockuri.json",
+            "operations/test_multi_agent_readback.py",
+            "operations/test_dockuri_manifest.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Register proc://wellmanifest-report/consolidate-multi-agent-readback/v1 in operations/dockuri.json."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the ticket commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s operations -p 'test_multi_agent_readback.py' -v"
+        ],
+        "evidence": "operations/test_multi_agent_readback.py"
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s operations -p 'test_multi_agent_readback.py' -v"
+        ],
+        "evidence": "operations/test_multi_agent_readback.py"
+      },
+      {
+        "criterion": "AC-03",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s operations -p 'test_*.py' -v"
+        ],
+        "evidence": "operations/dockuri.json"
+      }
+    ]
+  }
+}
