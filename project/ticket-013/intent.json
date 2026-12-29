@@ -1,0 +1,90 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-013",
+  "summary": "Add symlink-safe return bundle manifest builder and ZIP coverage verifier",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P0",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-013/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "operations/return_bundle.py",
+    "operations/test_return_bundle.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "adc7a0510a5f07b2410216aba92279226b7f7b0f",
+    "targetBranch": "main",
+    "outcome": "Add symlink-safe return bundle manifest builder, exclusive ZIP writer, and PASS/FAIL/UNKNOWN ZIP coverage verifier in operations/return_bundle.py reusing operations/report_io.py, verified by operations/test_return_bundle.py.",
+    "nonGoals": [
+      "Modifying manifest v1/v2 schemas, operations/conformance.py, operations/report_io.py, or VERSION.",
+      "Granting execution, auto-import, acceptance, or publication authority."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 25,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Implement pure-stdlib operations/return_bundle.py reusing report_io.{MAX_BYTES, ContractError, decode, parse_iso_date, read_regular_file, safe_path} with closed manifest/coverage/artifact validation, exclusive 'x' ZIP writing, and symlink/traversal/tampering checks.",
+      "components": [
+        {
+          "name": "return-bundle",
+          "paths": [
+            "operations/return_bundle.py",
+            "operations/test_return_bundle.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Add new module operations/return_bundle.py exporting BUNDLE_MANIFEST_SCHEMA, BUNDLE_VERIFICATION_SCHEMA, ALLOWED_PUBLICATION_STATES, ALLOWED_COVERAGE_STATES, canonical_sha256, build_return_bundle_manifest, write_return_bundle_zip, and verify_return_bundle_zip."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the ticket commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "ruff check operations/return_bundle.py operations/test_return_bundle.py"
+        ],
+        "evidence": "operations/return_bundle.py"
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "python3 -B -m unittest discover -s operations -p 'test_return_bundle.py' -v"
+        ],
+        "evidence": "operations/test_return_bundle.py"
+      },
+      {
+        "criterion": "AC-03",
+        "commands": [
+          "python3 -B -m unittest discover -s operations -p 'test_*.py'"
+        ],
+        "evidence": "operations/test_return_bundle.py"
+      }
+    ]
+  }
+}
