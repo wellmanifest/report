@@ -1,0 +1,77 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-044",
+  "summary": "acceptance-conformance-markdown",
+  "workstream": "integration",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-044/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "operations/acceptance_conformance.py",
+    "operations/test_acceptance_markdown.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "e425dd5963870340ae16f360f7cbc64e6a32b65d",
+    "targetBranch": "main",
+    "outcome": "Add deterministic read-only render_acceptance_validation_markdown in operations/acceptance_conformance.py (408 lines < 500) with metadata and finding-message redaction on hygiene findings, plus standalone tests.",
+    "nonGoals": [
+      "No edits to operations/dockuri.json or operations/urg_markdown_receipt*.py",
+      "No execution, import, or acceptance authority granted"
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 18,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Add pure read-only Markdown renderer in operations/acceptance_conformance.py redacting both metadata and non-hygiene finding messages when hygiene findings occur.",
+      "components": [
+        {
+          "name": "report-acceptance-conformance-markdown",
+          "paths": [
+            "operations/acceptance_conformance.py",
+            "operations/test_acceptance_markdown.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Add render_acceptance_validation_markdown() in operations/acceptance_conformance.py."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s operations -p 'test_*.py' -q",
+          "PYTHONDONTWRITEBYTECODE=1 ./project/governance-check.sh"
+        ],
+        "evidence": "project/ticket-044/README.md"
+      }
+    ]
+  }
+}
