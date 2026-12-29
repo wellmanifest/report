@@ -1,0 +1,73 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-049",
+  "summary": "prepare-dynamic-urg-schema-count-in-receipts-test",
+  "workstream": "integration",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-049/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "operations/test_urg_markdown_receipts.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "f5be6485b2fba73a01a3e008fdf96afde7a9b8ab",
+    "targetBranch": "main",
+    "outcome": "Derive expected schema counts dynamically from SUPPORTED_URG_MARKDOWN_SCHEMAS and populate evidence_id when required in operations/test_urg_markdown_receipts.py ahead of adding the 11th URG Markdown schema (ticket-048).",
+    "nonGoals": [
+      "Modifying production validators or foreign worktrees.",
+      "Granting execution, auto-import, or acceptance authority."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 10,
+    "budgets": {
+      "maxImplementationFiles": 1,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Keep batch coverage assertions in operations/test_urg_markdown_receipts.py coupled to SUPPORTED_URG_MARKDOWN_SCHEMAS without hardcoding 10, preserving backwards compatibility on main and unblocking ticket-048.",
+      "components": [
+        {
+          "name": "urg-markdown-receipts-tests",
+          "paths": [
+            "operations/test_urg_markdown_receipts.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s operations -p 'test_*.py'",
+          "./project/governance-check.sh"
+        ],
+        "evidence": "project/ticket-049/README.md"
+      }
+    ]
+  }
+}
