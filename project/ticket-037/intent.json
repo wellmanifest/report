@@ -1,0 +1,78 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-037",
+  "summary": "Support 7th URG criterion evidence gaps markdown schema in return_package_validator",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-037/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "operations/return_package_validator.py",
+    "operations/test_urg_markdown_receipt.py",
+    "operations/urg_markdown_receipt.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "d0440c926f830680b8da90d39cac335a899ab65e",
+    "targetBranch": "main",
+    "outcome": "Register the 7th URG Markdown schema wellmanifest.urg/criterion-evidence-gaps-markdown/v1alpha1 (from wellmanifest/urg#38/#39) in operations/urg_markdown_receipt.py and re-export it from operations/return_package_validator.py with unit and return-bundle integration tests (7/7 parity).",
+    "nonGoals": [
+      "Modifying operations/urg_markdown_receipts.py (owned by open PR #37 / ticket-036) or operations/dockuri.json."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 15,
+    "budgets": {
+      "maxImplementationFiles": 3,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Add URG_CRITERION_GAPS_MARKDOWN_SCHEMA to URG_MARKDOWN_RECEIPT_SCHEMAS and _BOOL_AUTHORITY_SCHEMAS in operations/urg_markdown_receipt.py, re-export in operations/return_package_validator.py, keeping every operations/*.py file strictly under 500 lines.",
+      "components": [
+        {
+          "name": "urg-markdown-receipt-validator",
+          "paths": [
+            "operations/urg_markdown_receipt.py",
+            "operations/test_urg_markdown_receipt.py",
+            "operations/return_package_validator.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Expose URG_CRITERION_GAPS_MARKDOWN_SCHEMA from operations/urg_markdown_receipt.py and operations/return_package_validator.py."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s operations -p 'test_*.py'",
+          "PYTHONDONTWRITEBYTECODE=1 ./project/governance-check.sh"
+        ],
+        "evidence": "project/ticket-037/README.md"
+      }
+    ]
+  }
+}
