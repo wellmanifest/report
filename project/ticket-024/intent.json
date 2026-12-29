@@ -1,0 +1,90 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-024",
+  "summary": "Add read-only Markdown artifact receipt validator and DockURI entry",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-024/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "operations/markdown_artifact_receipt.py",
+    "operations/test_markdown_artifact_receipt.py",
+    "operations/dockuri.json",
+    "operations/test_dockuri_manifest.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "81b667863d5b083c322ceccb51850ba070df86bc",
+    "targetBranch": "main",
+    "outcome": "Add pure read-only operations/markdown_artifact_receipt.py:validate_markdown_artifact_receipt, unit tests, and DockURI v1 registration (7 -> 8 ops) without side effects or granting authority.",
+    "nonGoals": [
+      "Modifying existing operations modules or foreign worktree ticket-010.",
+      "Executing embedded scripts, expanding includes, or granting execution/import/acceptance authority."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 20,
+    "budgets": {
+      "maxImplementationFiles": 4,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Follow operations/bottleneck_report.py conventions: pure stdlib module reusing canonical_sha256 from return_bundle, fail-closed canonical digest/HOLD/execution/span/binding checks, and closed DockURI schema.",
+      "components": [
+        {
+          "name": "markdown-artifact-receipt-validator",
+          "paths": [
+            "operations/markdown_artifact_receipt.py",
+            "operations/test_markdown_artifact_receipt.py",
+            "operations/dockuri.json",
+            "operations/test_dockuri_manifest.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Add validate_markdown_artifact_receipt (proc://wellmanifest-report/validate-markdown-artifact-receipt/v1) to operations/dockuri.json."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s operations -p 'test_markdown_artifact_receipt.py' -v"
+        ],
+        "evidence": "All receipt validator unit tests pass with 0 failures and 0 skips."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "ruff check operations/markdown_artifact_receipt.py operations/test_markdown_artifact_receipt.py operations/test_dockuri_manifest.py",
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s operations -p 'test_*.py' -q",
+          "wellman check",
+          "PYTHONDONTWRITEBYTECODE=1 ./project/governance-check.sh"
+        ],
+        "evidence": "Zero ruff errors, full operations test suite passes, 0 wellman errors, and GOV-PASS."
+      }
+    ]
+  }
+}

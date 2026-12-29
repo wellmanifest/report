@@ -319,6 +319,64 @@
           "production_gate": {"const": "HOLD"}
         }
       }
+    },
+    {
+      "id": "validate_markdown_artifact_receipt",
+      "name": "validate_markdown_artifact_receipt",
+      "uri": "proc://wellmanifest-report/validate-markdown-artifact-receipt/v1",
+      "desc": "Independently validate a read-only Markdown artifact hierarchy index receipt, verifying canonical digest, UTF-8 byte spans, zero execution, and HOLD invariants.",
+      "effects": ["pure"],
+      "runtimeRef": "operations/markdown_artifact_receipt.py:validate_markdown_artifact_receipt",
+      "tags": ["report", "markdown-artifacts", "receipt", "atlas-r657"],
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["receipt"],
+        "properties": {
+          "receipt": {"type": "object"},
+          "expected_doc_id": {"type": ["string", "null"]},
+          "expected_doc_raw_sha256": {"type": ["string", "null"]},
+          "expected_revision": {"type": ["string", "null"]},
+          "allowed_registry_refs": {"type": ["array", "null"], "items": {"type": "string"}},
+          "require_indexed": {"type": "boolean"}
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema",
+          "valid",
+          "status",
+          "doc_id",
+          "revision",
+          "receipt_status",
+          "summary",
+          "findings",
+          "verdict_digest",
+          "authority",
+          "execution_allowed",
+          "auto_import",
+          "acceptance_granted",
+          "production_gate"
+        ],
+        "properties": {
+          "schema": {"const": "wellmanifest.report/markdown-artifact-receipt-verdict/v1"},
+          "valid": {"type": "boolean"},
+          "status": {"type": "string", "enum": ["PASS", "HOLD", "FAIL"]},
+          "doc_id": {"type": ["string", "null"]},
+          "revision": {"type": ["string", "null"]},
+          "receipt_status": {"type": ["string", "null"]},
+          "summary": {"type": "object"},
+          "findings": {"type": "array", "items": {"type": "string"}},
+          "verdict_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "authority": {"const": "advisory_only"},
+          "execution_allowed": {"const": false},
+          "auto_import": {"const": false},
+          "acceptance_granted": {"const": false},
+          "production_gate": {"const": "HOLD"}
+        }
+      }
     }
   ]
 }

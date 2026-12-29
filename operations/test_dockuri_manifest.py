@@ -52,7 +52,7 @@ class ReportDockuriManifestTests(unittest.TestCase):
         self.assertIs(manifest["grants_execution_authority"], False)
 
         ops = manifest["operations"]
-        self.assertEqual(len(ops), 7)
+        self.assertEqual(len(ops), 8)
         ids = [op["id"] for op in ops]
         uris = [op["uri"] for op in ops]
         self.assertEqual(len(ids), len(set(ids)))
@@ -300,6 +300,69 @@ class ReportDockuriManifestTests(unittest.TestCase):
         self.assertEqual(result["status"], "PASS")
         self.assertIs(result["valid"], True)
         self.assertEqual(result["overall"]["accepted_unique_criteria"], 0)
+        self.assertIs(result["execution_allowed"], False)
+        self.assertIs(result["auto_import"], False)
+        self.assertIs(result["acceptance_granted"], False)
+        self.assertEqual(result["production_gate"], "HOLD")
+
+    def test_validate_markdown_artifact_receipt_smoke_invocation(self) -> None:
+        manifest = decode(MANIFEST_PATH.read_text(encoding="utf-8"))
+        op = next(
+            item
+            for item in manifest["operations"]
+            if item["id"] == "validate_markdown_artifact_receipt"
+        )
+        self.assertEqual(
+            op["uri"],
+            "proc://wellmanifest-report/validate-markdown-artifact-receipt/v1",
+        )
+        self.assertEqual(
+            op["runtimeRef"],
+            "operations/markdown_artifact_receipt.py:validate_markdown_artifact_receipt",
+        )
+        self.assertEqual(op["effects"], ["pure"])
+        self.assertIn("markdown-artifacts", op["tags"])
+        out_props = op["outputSchema"]["properties"]
+        self.assertEqual(out_props["authority"], {"const": "advisory_only"})
+        self.assertIs(out_props["execution_allowed"]["const"], False)
+        self.assertIs(out_props["auto_import"]["const"], False)
+        self.assertIs(out_props["acceptance_granted"]["const"], False)
+        self.assertEqual(out_props["production_gate"]["const"], "HOLD")
+
+        rel_path, symbol = op["runtimeRef"].split(":", 1)
+        fn = getattr(_load_module_from_path(rel_path), symbol)
+        from return_bundle import canonical_sha256
+
+        body = {
+            "schema": "wellmanifest.conversation-protocol/markdown-artifact-index/v1",
+            "valid": True,
+            "status": "INDEXED",
+            "doc_id": "doc-smoke",
+            "revision": "rev-1",
+            "source_ref": "urn:doc:smoke",
+            "doc_raw_sha256": "sha256:" + ("a" * 64),
+            "byte_length": 10,
+            "line_count": 1,
+            "sections": [],
+            "blocks": [],
+            "registry_refs": [],
+            "findings": [],
+        }
+        receipt = {
+            **body,
+            "index_digest": "sha256:" + canonical_sha256(body),
+            "authority": "advisory_only",
+            "grants_execution_authority": False,
+            "auto_execute": False,
+            "auto_import": False,
+            "acceptance_granted": False,
+            "production_gate": "HOLD",
+        }
+        result = fn(receipt=receipt, require_indexed=True)
+        self.assertEqual(result["status"], "PASS")
+        self.assertIs(result["valid"], True)
+        self.assertEqual(set(result.keys()), set(op["outputSchema"]["required"]))
+        self.assertEqual(result["authority"], "advisory_only")
         self.assertIs(result["execution_allowed"], False)
         self.assertIs(result["auto_import"], False)
         self.assertIs(result["acceptance_granted"], False)
