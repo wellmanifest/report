@@ -99,6 +99,12 @@ class ReportDockuriManifestTests(unittest.TestCase):
             rb_op["runtimeRef"],
             "operations/multi_agent_readback.py:consolidate_multi_agent_readback",
         )
+        self.assertIn("r655-e", rb_op["tags"])
+        self.assertIn("bundle_artifacts", rb_op["inputSchema"]["properties"])
+        self.assertIn("redacted_derivatives", rb_op["outputSchema"]["required"])
+        self.assertIn("artifact_cross_check", rb_op["outputSchema"]["required"])
+        self.assertIn("redacted_derivatives", rb_op["outputSchema"]["properties"])
+        self.assertIn("artifact_cross_check", rb_op["outputSchema"]["properties"])
         self.assertIs(rb_op["outputSchema"]["properties"]["execution_allowed"]["const"], False)
         self.assertIs(rb_op["outputSchema"]["properties"]["auto_import"]["const"], False)
         self.assertIs(rb_op["outputSchema"]["properties"]["acceptance_granted"]["const"], False)
@@ -149,6 +155,52 @@ class ReportDockuriManifestTests(unittest.TestCase):
         self.assertIs(result["valid"], True)
         self.assertIs(result["execution_allowed"], False)
         self.assertIs(result["auto_import"], False)
+        self.assertIs(result["acceptance_granted"], False)
+        self.assertEqual(result["production_gate"], "HOLD")
+
+    def test_consolidate_multi_agent_readback_redacted_smoke_invocation(self) -> None:
+        manifest = decode(MANIFEST_PATH.read_text(encoding="utf-8"))
+        op = next(item for item in manifest["operations"] if item["id"] == "consolidate_multi_agent_readback")
+        rel_path, symbol = op["runtimeRef"].split(":", 1)
+        fn = getattr(_load_module_from_path(rel_path), symbol)
+        exchange = {"release": "r6.55", "revision": "20261229-124329Z", "deltaSha": "a" * 64}
+        orig_sha, deriv_sha = "b" * 64, "c" * 64
+        receipt = {
+            "eventId": "evt-smoke-redacted",
+            "ticketRef": "ticket-055",
+            "repo": "prototypowanie/fabless",
+            "head": "1" * 40,
+            "agentRef": "agent:antigravity",
+            "worktreeRef": ".worktrees/ticket-055",
+            "exchange": exchange,
+            "timestamp": "2026-12-29T12:43:29Z",
+            "status": "TESTED",
+            "evidenceRef": "lane-b/pytest.json",
+            "evidenceSha256": orig_sha,
+            "gaps": [],
+            "redactedEvidence": {
+                "originalEvidenceRef": "lane-b/pytest.json",
+                "originalSha256": orig_sha,
+                "derivativeRef": "lane-b/pytest.json",
+                "derivativeSha256": deriv_sha,
+                "redactionReason": "home_path_to_tilde",
+                "redactedBy": "agent:atlas-assembler",
+                "redactedAt": "2026-12-29T12:43:29Z",
+                "transforms": ["replace_home_with_tilde"],
+            },
+        }
+        result = fn(
+            expected_exchange=exchange,
+            expected_repos=["prototypowanie/fabless"],
+            receipts=[receipt],
+            bundle_artifacts={"lane-b/pytest.json": deriv_sha},
+        )
+        self.assertEqual(result["status"], "PASS")
+        self.assertIs(result["artifact_cross_check"]["hashes_equated"], False)
+        self.assertEqual(result["artifact_cross_check"]["redacted_derivative_matches"], 1)
+        self.assertEqual(result["redacted_derivatives"][0]["original_sha256"], orig_sha)
+        self.assertEqual(result["redacted_derivatives"][0]["derivative_sha256"], deriv_sha)
+        self.assertIs(result["execution_allowed"], False)
         self.assertIs(result["acceptance_granted"], False)
         self.assertEqual(result["production_gate"], "HOLD")
 

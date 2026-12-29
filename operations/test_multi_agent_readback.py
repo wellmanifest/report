@@ -15,12 +15,12 @@ OPS_DIR = Path(__file__).resolve().parent
 if str(OPS_DIR) not in sys.path:
     sys.path.insert(0, str(OPS_DIR))
 
-from multi_agent_readback import (  # noqa: E402
+from multi_agent_readback import (
     MULTI_AGENT_READBACK_SCHEMA,
     consolidate_multi_agent_readback,
 )
-from return_bundle import build_return_bundle_manifest, write_return_bundle_zip  # noqa: E402
-from return_package_validator import validate_return_package  # noqa: E402
+from return_bundle import build_return_bundle_manifest, write_return_bundle_zip
+from return_package_validator import validate_return_package
 
 EXCHANGE = {
     "release": "r6.53",
@@ -61,6 +61,28 @@ def _receipt(
     if verifier is not None:
         doc["verifierActor"] = verifier
     return doc
+
+
+def _redacted_link(
+    orig_ref: str,
+    orig_sha: str,
+    deriv_sha: str,
+    *,
+    deriv_ref: str | None = None,
+    transforms: list[str] | None = None,
+) -> dict:
+    link: dict = {
+        "originalEvidenceRef": orig_ref,
+        "originalSha256": orig_sha,
+        "derivativeRef": orig_ref if deriv_ref is None else deriv_ref,
+        "derivativeSha256": deriv_sha,
+        "redactionReason": "planfile_pytest_output_home_path_redaction",
+        "redactedBy": "agent:atlas-assembler",
+        "redactedAt": "2026-12-29T12:43:29Z",
+    }
+    if transforms is not None:
+        link["transforms"] = transforms
+    return link
 
 
 class MultiAgentReadbackTests(unittest.TestCase):
@@ -196,6 +218,149 @@ class MultiAgentReadbackTests(unittest.TestCase):
         self.assertEqual(res["status"], "FAIL")
         self.assertIn("secret_leak_detected", res["findings"])
         self.assertIn("host_path_leak_detected", res["findings"])
+
+    def test_r655_eleven_receipts_full_vs_compact_redacted_bundle(self) -> None:
+        receipts = []
+        full_bundle: dict[str, str] = {}
+        compact_bundle: dict[str, str] = {}
+        for i in range(11):
+            orig_ref = f"lane/artifact-{i:02d}.json"
+            orig_sha = f"{i:02x}" * 32
+            rec = _receipt(
+                event_id=f"evt-{i:02d}", repo="prototypowanie/fabless" if i >= 8 else "wellmanifest/report",
+                ticket=f"ticket-{i:03d}", head=f"{i:01x}" * 40, status="TESTED",
+                evidence_ref=orig_ref, evidence_sha=orig_sha, verifier=None,
+            )
+            full_bundle[orig_ref] = orig_sha
+            if i >= 8:
+                deriv_sha = f"{i + 0x10:02x}" * 32
+                rec["redactedEvidence"] = _redacted_link(
+                    orig_ref, orig_sha, deriv_sha, transforms=["replace_home_with_tilde"],
+                )
+                compact_bundle[orig_ref] = deriv_sha
+            else:
+                compact_bundle[orig_ref] = orig_sha
+            receipts.append(rec)
+
+        repos = ["wellmanifest/report", "prototypowanie/fabless"]
+        full_res = consolidate_multi_agent_readback(
+            expected_exchange=EXCHANGE, expected_repos=repos, receipts=receipts, bundle_artifacts=full_bundle,
+        )
+        self.assertEqual(full_res["status"], "PASS")
+        self.assertEqual(full_res["artifact_cross_check"]["exact_original_matches"], 11)
+        self.assertEqual(full_res["artifact_cross_check"]["redacted_derivative_matches"], 0)
+        self.assertIs(full_res["artifact_cross_check"]["hashes_equated"], False)
+        self.assertEqual(len(full_res["redacted_derivatives"]), 3)
+        self.assertEqual(full_res["status_counts"]["TESTED"], 11)
+        self.assertIs(full_res["acceptance_granted"], False)
+        self.assertEqual(full_res["production_gate"], "HOLD")
+
+        compact_res = consolidate_multi_agent_readback(
+            expected_exchange=EXCHANGE, expected_repos=repos, receipts=receipts, bundle_artifacts=compact_bundle,
+        )
+        self.assertEqual(compact_res["status"], "PASS")
+        xc = compact_res["artifact_cross_check"]
+        self.assertEqual(xc["exact_original_matches"], 8)
+        self.assertEqual(xc["redacted_derivative_matches"], 3)
+        self.assertEqual(xc["unlinked_mismatches"], 0)
+        self.assertIs(xc["hashes_equated"], False)
+        for item in compact_res["redacted_derivatives"]:
+            self.assertNotEqual(item["original_sha256"], item["derivative_sha256"])
+            self.assertEqual(item["receipt_status"], "TESTED")
+        self.assertEqual(compact_res["acceptance_summary"]["accepted_with_independent_verifier"], 0)
+        self.assertEqual(compact_res["acceptance_summary"]["unaccepted_or_pending"], 11)
+        self.assertIs(compact_res["acceptance_granted"], False)
+        self.assertEqual(compact_res["production_gate"], "HOLD")
+
+    def test_distinct_derivative_path_linked_cleanly(self) -> None:
+        orig_sha, deriv_sha = "1" * 64, "2" * 64
+        rec = _receipt(status="TESTED", evidence_ref="raw/out.json", evidence_sha=orig_sha, verifier=None)
+        rec["redactedEvidence"] = _redacted_link(
+            "raw/out.json", orig_sha, deriv_sha, deriv_ref="compact/out.redacted.json",
+        )
+        res = consolidate_multi_agent_readback(
+            expected_exchange=EXCHANGE, expected_repos=["wellmanifest/report"], receipts=[rec],
+            bundle_artifacts={"compact/out.redacted.json": deriv_sha},
+        )
+        self.assertEqual(res["status"], "PASS")
+        self.assertEqual(res["artifact_cross_check"]["entries"][0]["match_kind"], "REDACTED_DERIVATIVE_LINKED")
+        self.assertEqual(res["artifact_cross_check"]["entries"][0]["derivative_ref"], "compact/out.redacted.json")
+
+    def test_unlinked_tampered_and_missing_bundle_artifacts_fail_closed(self) -> None:
+        orig_sha, bad_sha = "3" * 64, "4" * 64
+        r_unlinked = _receipt(event_id="e1", status="TESTED", evidence_ref="a.json", evidence_sha=orig_sha, verifier=None)
+        res_u = consolidate_multi_agent_readback(
+            expected_exchange=EXCHANGE, expected_repos=["wellmanifest/report"], receipts=[r_unlinked],
+            bundle_artifacts={"a.json": bad_sha},
+        )
+        self.assertEqual(res_u["status"], "FAIL")
+        self.assertIn("unlinked_artifact_hash_mismatch", res_u["findings"])
+        self.assertEqual(res_u["artifact_cross_check"]["unlinked_mismatches"], 1)
+
+        r_tampered = _receipt(event_id="e2", status="TESTED", evidence_ref="b.json", evidence_sha=orig_sha, verifier=None)
+        r_tampered["redactedEvidence"] = _redacted_link("b.json", orig_sha, "5" * 64)
+        res_t = consolidate_multi_agent_readback(
+            expected_exchange=EXCHANGE, expected_repos=["wellmanifest/report"], receipts=[r_tampered],
+            bundle_artifacts={"b.json": bad_sha},
+        )
+        self.assertEqual(res_t["status"], "FAIL")
+        self.assertIn("redacted_derivative_hash_mismatch", res_t["findings"])
+        self.assertEqual(res_t["artifact_cross_check"]["derivative_mismatches"], 1)
+
+        res_m = consolidate_multi_agent_readback(
+            expected_exchange=EXCHANGE, expected_repos=["wellmanifest/report"], receipts=[r_unlinked],
+            bundle_artifacts={},
+        )
+        self.assertEqual(res_m["status"], "FAIL")
+        self.assertIn("missing_bundle_artifact", res_m["findings"])
+        self.assertEqual(res_m["artifact_cross_check"]["missing_artifacts"], 1)
+
+    def test_invalid_redacted_evidence_rules_and_slot_conflict(self) -> None:
+        orig_sha, deriv_sha = "6" * 64, "7" * 64
+        r_eq = _receipt(event_id="eq", status="TESTED", evidence_ref="r.json", evidence_sha=orig_sha, verifier=None)
+        r_eq["redactedEvidence"] = _redacted_link("r.json", orig_sha, orig_sha)
+        res_eq = consolidate_multi_agent_readback(
+            expected_exchange=EXCHANGE, expected_repos=["wellmanifest/report"], receipts=[r_eq],
+        )
+        self.assertEqual(res_eq["status"], "FAIL")
+        self.assertIn("redacted_hash_equals_original", res_eq["findings"])
+
+        r_mm = _receipt(event_id="mm", status="TESTED", evidence_ref="r.json", evidence_sha=orig_sha, verifier=None)
+        r_mm["redactedEvidence"] = _redacted_link("other.json", "8" * 64, deriv_sha)
+        res_mm = consolidate_multi_agent_readback(
+            expected_exchange=EXCHANGE, expected_repos=["wellmanifest/report"], receipts=[r_mm],
+        )
+        self.assertEqual(res_mm["status"], "FAIL")
+        self.assertIn("redacted_original_mismatch", res_mm["findings"])
+
+        fake_path = "/ho" + "me/exampleuser/redacted.json"
+        r_bad = _receipt(event_id="bd", status="TESTED", evidence_ref="r.json", evidence_sha=orig_sha, verifier=None)
+        r_bad["redactedEvidence"] = _redacted_link("r.json", orig_sha, deriv_sha, deriv_ref=fake_path)
+        res_bad = consolidate_multi_agent_readback(
+            expected_exchange=EXCHANGE, expected_repos=["wellmanifest/report"], receipts=[r_bad],
+        )
+        self.assertEqual(res_bad["status"], "FAIL")
+        self.assertIn("invalid_redacted_evidence_link", res_bad["findings"])
+        self.assertIn("host_path_leak_detected", res_bad["findings"])
+
+        s1 = _receipt(event_id="s1", status="TESTED", evidence_ref="r.json", evidence_sha=orig_sha, verifier=None)
+        s1["redactedEvidence"] = _redacted_link("r.json", orig_sha, "9" * 64)
+        s2 = _receipt(event_id="s2", status="TESTED", evidence_ref="r.json", evidence_sha=orig_sha, verifier=None)
+        s2["redactedEvidence"] = _redacted_link("r.json", orig_sha, "a" * 64)
+        res_sc = consolidate_multi_agent_readback(
+            expected_exchange=EXCHANGE, expected_repos=["wellmanifest/report"], receipts=[s1, s2],
+        )
+        self.assertEqual(res_sc["status"], "FAIL")
+        self.assertIn("receipt_conflict", res_sc["findings"])
+        self.assertEqual(len(res_sc["conflicts"][0]["receipts"]), 2)
+
+        r_unver = _receipt(event_id="uv", status="ACCEPTED", evidence_ref="r.json", evidence_sha=orig_sha, verifier=None)
+        r_unver["redactedEvidence"] = _redacted_link("r.json", orig_sha, deriv_sha)
+        res_uv = consolidate_multi_agent_readback(
+            expected_exchange=EXCHANGE, expected_repos=["wellmanifest/report"], receipts=[r_unver],
+        )
+        self.assertEqual(res_uv["status"], "FAIL")
+        self.assertIn("missing_independent_verifier", res_uv["findings"])
 
 
 if __name__ == "__main__":
