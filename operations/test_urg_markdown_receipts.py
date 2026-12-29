@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Tests for operations/urg_markdown_receipts.py (all 7/7 URG Markdown schemas)."""
+"""Tests for operations/urg_markdown_receipts.py (all 8/8 URG Markdown schemas)."""
 
 from __future__ import annotations
 
@@ -26,10 +26,11 @@ SHA_A = "sha256:" + ("a" * 64)
 def _sample_receipt(schema: str, *, markdown: str = "# Sample\n") -> dict:
     spec = SUPPORTED_URG_MARKDOWN_SCHEMAS[schema]
     md_sha = "sha256:" + hashlib.sha256(markdown.encode("utf-8")).hexdigest()
+    status_key = spec.get("status_key", "status")
     return {
         "schema": schema,
         "valid": True,
-        "status": sorted(spec["statuses"])[0],
+        status_key: sorted(spec["statuses"])[0],
         spec["digest_key"]: SHA_A,
         "markdown_digest": md_sha,
         "markdown": markdown,
@@ -38,8 +39,8 @@ def _sample_receipt(schema: str, *, markdown: str = "# Sample\n") -> dict:
 
 
 class UrgMarkdownReceiptsTests(unittest.TestCase):
-    def test_all_seven_schemas_pass_and_report_is_deterministic(self) -> None:
-        self.assertEqual(len(SUPPORTED_URG_MARKDOWN_SCHEMAS), 7)
+    def test_all_eight_schemas_pass_and_report_is_deterministic(self) -> None:
+        self.assertEqual(len(SUPPORTED_URG_MARKDOWN_SCHEMAS), 8)
         for schema in sorted(SUPPORTED_URG_MARKDOWN_SCHEMAS):
             rec = _sample_receipt(schema)
             res1 = validate_urg_markdown_receipt(rec)
@@ -97,8 +98,8 @@ class UrgMarkdownReceiptsTests(unittest.TestCase):
         self.assertEqual(res1["schema"], URG_MARKDOWN_RECEIPT_BATCH_SCHEMA)
         self.assertTrue(res1["valid"])
         self.assertEqual(res1["status"], "PASS")
-        self.assertEqual(res1["total"], 7)
-        self.assertEqual(res1["passed"], 7)
+        self.assertEqual(res1["total"], 8)
+        self.assertEqual(res1["passed"], 8)
         self.assertEqual(res1["failed"], 0)
         self.assertEqual(res1["missing_schemas"], [])
         self.assertEqual(res1["authority"], "advisory_only")
@@ -118,7 +119,7 @@ class UrgMarkdownReceiptsTests(unittest.TestCase):
         missing = validate_urg_markdown_receipt_batch(partial, require_all_supported=True)
         self.assertFalse(missing["valid"])
         self.assertIn("missing_supported_urg_schemas", missing["findings"])
-        self.assertEqual(len(missing["missing_schemas"]), 6)
+        self.assertEqual(len(missing["missing_schemas"]), 7)
 
         dup = validate_urg_markdown_receipt_batch([_sample_receipt(schemas[0]), _sample_receipt(schemas[0])])
         self.assertFalse(dup["valid"])

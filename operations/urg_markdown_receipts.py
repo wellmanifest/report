@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Standalone read-only validator for all 7/7 URG Markdown receipt schemas (Atlas r6.66).
+"""Standalone read-only validator for all 8/8 URG Markdown receipt schemas (Atlas r6.66).
 
 Kept separate from ``operations/return_package_validator.py`` (499 lines) so
 every operations module stays strictly under the 500-line limit. Enforces exact
@@ -121,6 +121,18 @@ SUPPORTED_URG_MARKDOWN_SCHEMAS: dict[str, dict[str, Any]] = {
             "production_gate": "HOLD",
         },
     },
+    "wellmanifest.urg/lifecycle-summary-markdown/v1alpha1": {
+        "digest_key": "summary_digest",
+        "status_key": "current_state",
+        "statuses": frozenset({"opened", "resolved", "reopened"}),
+        "constants": {
+            "authority": False,
+            "auto_import": False,
+            "execution_allowed": False,
+            "acceptance_granted": False,
+            "production_gate": "HOLD",
+        },
+    },
 }
 
 
@@ -129,7 +141,7 @@ def _exact_const_match(actual: Any, expected: Any) -> bool:
 
 
 def validate_urg_markdown_receipt(receipt: Mapping[str, Any]) -> dict[str, Any]:
-    """Validate any of the 7 supported URG Markdown receipt envelopes read-only."""
+    """Validate any of the 8 supported URG Markdown receipt envelopes read-only."""
     findings: list[str] = []
     receipt_schema = ""
     receipt_status = ""
@@ -147,7 +159,7 @@ def validate_urg_markdown_receipt(receipt: Mapping[str, Any]) -> dict[str, Any]:
         else:
             if type(receipt.get("valid")) is not bool:
                 _add_finding(findings, "invalid_valid_flag")
-            raw_status = receipt.get("status")
+            raw_status = receipt.get(spec.get("status_key", "status"))
             receipt_status = raw_status if isinstance(raw_status, str) else ""
             if receipt_status not in spec["statuses"]:
                 _add_finding(findings, "invalid_receipt_status")

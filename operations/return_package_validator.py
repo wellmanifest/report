@@ -38,6 +38,7 @@ try:
         URG_EVIDENCE_READBACK_MARKDOWN_SCHEMA,
         URG_EXT_INDEX_MARKDOWN_SCHEMA,
         URG_GAP_PRIORITY_MARKDOWN_SCHEMA,
+        URG_LIFECYCLE_SUMMARY_MARKDOWN_SCHEMA,
         URG_MARKDOWN_ALLOWED_STATUSES,
         URG_MARKDOWN_RECEIPT_SCHEMAS,
         URG_TEXT_GAP_MARKDOWN_SCHEMA,
@@ -61,6 +62,7 @@ except ImportError:  # pragma: no cover - direct script / operations sys.path im
         URG_EVIDENCE_READBACK_MARKDOWN_SCHEMA,
         URG_EXT_INDEX_MARKDOWN_SCHEMA,
         URG_GAP_PRIORITY_MARKDOWN_SCHEMA,
+        URG_LIFECYCLE_SUMMARY_MARKDOWN_SCHEMA,
         URG_MARKDOWN_ALLOWED_STATUSES,
         URG_MARKDOWN_RECEIPT_SCHEMAS,
         URG_TEXT_GAP_MARKDOWN_SCHEMA,
@@ -448,7 +450,11 @@ def validate_return_package(
                     codes = ["urg_unsupported_schema"]
                 artifact = {"path": rel_path, "schema": schema, "codes": codes}
                 if (schema in criterion_report.SCHEMAS or schema in URG_MARKDOWN_RECEIPT_SCHEMAS) and not codes:
-                    artifact["source_status"] = payload["status"]
+                    artifact["source_status"] = (
+                        payload["current_state"]
+                        if schema == URG_LIFECYCLE_SUMMARY_MARKDOWN_SCHEMA
+                        else payload["status"]
+                    )
                 urg_artifacts.append(artifact)
                 urg_findings.extend(codes)
 
