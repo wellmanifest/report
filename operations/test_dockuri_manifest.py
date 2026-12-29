@@ -52,7 +52,7 @@ class ReportDockuriManifestTests(unittest.TestCase):
         self.assertIs(manifest["grants_execution_authority"], False)
 
         ops = manifest["operations"]
-        self.assertEqual(len(ops), 5)
+        self.assertEqual(len(ops), 6)
         ids = [op["id"] for op in ops]
         uris = [op["uri"] for op in ops]
         self.assertEqual(len(ids), len(set(ids)))
@@ -109,6 +109,19 @@ class ReportDockuriManifestTests(unittest.TestCase):
         self.assertIs(rb_op["outputSchema"]["properties"]["auto_import"]["const"], False)
         self.assertIs(rb_op["outputSchema"]["properties"]["acceptance_granted"]["const"], False)
         self.assertEqual(rb_op["outputSchema"]["properties"]["production_gate"]["const"], "HOLD")
+
+        cr_op = by_id["validate_criterion_report"]
+        self.assertEqual(cr_op["name"], "validate_criterion_report")
+        self.assertEqual(cr_op["uri"], "proc://wellmanifest-report/validate-criterion-report/v1")
+        self.assertEqual(cr_op["effects"], ["pure"])
+        self.assertEqual(
+            cr_op["runtimeRef"],
+            "operations/criterion_report.py:validate_criterion_report",
+        )
+        self.assertIn("criterion-report", cr_op["tags"])
+        self.assertIs(cr_op["inputSchema"]["additionalProperties"], False)
+        self.assertIs(cr_op["outputSchema"]["additionalProperties"], False)
+        self.assertEqual(cr_op["outputSchema"]["properties"]["findings"]["items"]["type"], "string")
 
     def test_runtime_refs_resolve_to_callables(self) -> None:
         manifest = decode(MANIFEST_PATH.read_text(encoding="utf-8"))
@@ -203,6 +216,47 @@ class ReportDockuriManifestTests(unittest.TestCase):
         self.assertIs(result["execution_allowed"], False)
         self.assertIs(result["acceptance_granted"], False)
         self.assertEqual(result["production_gate"], "HOLD")
+
+    def test_validate_criterion_report_smoke_invocation(self) -> None:
+        manifest = decode(MANIFEST_PATH.read_text(encoding="utf-8"))
+        op = next(item for item in manifest["operations"] if item["id"] == "validate_criterion_report")
+        rel_path, symbol = op["runtimeRef"].split(":", 1)
+        fn = getattr(_load_module_from_path(rel_path), symbol)
+        self.assertEqual(fn({}), ["urg_criterion_invalid"])
+        from return_bundle import canonical_sha256
+
+        row = {
+            "criterion_id": "DEMO-01",
+            "task_ref": "owner/repo/t-01",
+            "review_label": "P01",
+            "version": 1,
+            "status": "UNKNOWN",
+            "gap_codes": ["GAP-CRIT-MISSING-EVIDENCE-REF"],
+        }
+        body = {
+            "priority_scope": "smoke",
+            "as_of": "2026-12-29T13:00:00Z",
+            "status": "UNKNOWN",
+            "counts": {"total": 1, "unknown": 1, "evidence_bound": 0, "conflict": 0},
+            "priority_cards_summary": {
+                "P01": {"total": 1, "unknown": 1, "evidence_bound": 0, "conflict": 0}
+            },
+            "evaluations": [row],
+            "missing_evidence_refs": [row],
+            "conflicts": [],
+        }
+        payload = {
+            "schema": "wellmanifest.urg/criterion-evidence-gaps/v1alpha1",
+            "valid": False,
+            **body,
+            "report_digest": "sha256:" + canonical_sha256(body),
+            "authority": False,
+            "execution_allowed": False,
+            "acceptance_granted": False,
+            "auto_import": False,
+            "production_gate": "HOLD",
+        }
+        self.assertEqual(fn(payload), [])
 
 
 if __name__ == "__main__":

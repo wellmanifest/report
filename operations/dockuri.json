@@ -224,6 +224,31 @@
           "production_gate": {"const": "HOLD"}
         }
       }
+    },
+    {
+      "id": "validate_criterion_report",
+      "name": "validate_criterion_report",
+      "uri": "proc://wellmanifest-report/validate-criterion-report/v1",
+      "desc": "Structurally validate URG criterion-evidence-gaps/v1alpha1 and criterion-evidence-file-audit/v1alpha1 reports without reading referenced files or granting acceptance.",
+      "effects": ["pure"],
+      "runtimeRef": "operations/criterion_report.py:validate_criterion_report",
+      "tags": ["report", "urg", "criterion-report", "atlas-r655"],
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["payload"],
+        "properties": {
+          "payload": {"type": "object"}
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["findings"],
+        "properties": {
+          "findings": {"type": "array", "items": {"type": "string"}}
+        }
+      }
     }
   ]
 }
