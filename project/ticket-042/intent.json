@@ -1,0 +1,79 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-042",
+  "summary": "enforce-schema-local-urg-markdown-statuses",
+  "workstream": "integration",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P0",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-042/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "operations/test_return_package_validator.py",
+    "operations/test_urg_markdown_receipts.py",
+    "operations/urg_markdown_receipt.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "14060e17a45cb62ca4d1df8fd4e40ca60e3b5b3c",
+    "targetBranch": "main",
+    "outcome": "Reuse SUPPORTED_URG_MARKDOWN_SCHEMAS from operations/urg_markdown_receipts.py in operations/urg_markdown_receipt.py so return-package validation enforces exact schema-local status enums (including RESOLVED_ADVISORY, VERIFIED, QUALIFIED, READY_FOR_PROPOSAL) without a broad cross-schema whitelist, blocks genuine source FAIL only on schemas whose enum includes FAIL, and adds 3-way parity regression tests.",
+    "nonGoals": [
+      "Modifying operations/dockuri.json, operations/return_package_validator.py, or foreign worktrees.",
+      "Granting execution, auto-import, or acceptance authority."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 20,
+    "budgets": {
+      "maxImplementationFiles": 3,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Derive URG_MARKDOWN_ALLOWED_STATUSES_BY_SCHEMA and _FAIL_STATUS_SCHEMAS directly from SUPPORTED_URG_MARKDOWN_SCHEMAS in operations/urg_markdown_receipts.py so standalone, batch, and return-package validators share one exact schema-local status source of truth.",
+      "components": [
+        {
+          "name": "urg-markdown-receipt-validation",
+          "paths": [
+            "operations/urg_markdown_receipt.py",
+            "operations/test_return_package_validator.py",
+            "operations/test_urg_markdown_receipts.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Export URG_MARKDOWN_ALLOWED_STATUSES_BY_SCHEMA from operations/urg_markdown_receipt.py; keep URG_MARKDOWN_ALLOWED_STATUSES for import compatibility only."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s operations -p 'test_*.py'",
+          "./project/governance-check.sh"
+        ],
+        "evidence": "project/ticket-042/README.md"
+      }
+    ]
+  }
+}

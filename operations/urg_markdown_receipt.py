@@ -13,6 +13,11 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
+if __package__:
+    from .urg_markdown_receipts import SUPPORTED_URG_MARKDOWN_SCHEMAS
+else:
+    from urg_markdown_receipts import SUPPORTED_URG_MARKDOWN_SCHEMAS
+
 URG_TEXT_GAP_MARKDOWN_SCHEMA = "wellmanifest.urg/text-gap-source-resolution-markdown/v1alpha1"
 URG_EXT_INDEX_MARKDOWN_SCHEMA = "wellmanifest.urg/external-source-index-verification-markdown/v1alpha1"
 URG_EVIDENCE_JOIN_MARKDOWN_SCHEMA = "wellmanifest.urg/evidence-join-qualification-markdown/v1alpha1"
@@ -34,9 +39,29 @@ URG_MARKDOWN_RECEIPT_SCHEMAS = frozenset({
     URG_LIFECYCLE_SUMMARY_MARKDOWN_SCHEMA,
     URG_ASSESSMENT_MARKDOWN_SCHEMA,
 })
-URG_MARKDOWN_ALLOWED_STATUSES = frozenset({"PASS", "HOLD", "UNKNOWN", "QUALIFIED"})
-URG_LIFECYCLE_ALLOWED_STATES = frozenset({"opened", "resolved", "reopened"})
-URG_ASSESSMENT_ALLOWED_STATES = frozenset({"unknown", "access_denied", "partial", "resolved", "contradicted"})
+URG_MARKDOWN_ALLOWED_STATUSES_BY_SCHEMA: dict[str, frozenset[str]] = {
+    schema: frozenset(spec["statuses"] - {"FAIL"})
+    for schema, spec in SUPPORTED_URG_MARKDOWN_SCHEMAS.items()
+}
+_FAIL_STATUS_SCHEMAS = frozenset(
+    schema
+    for schema, spec in SUPPORTED_URG_MARKDOWN_SCHEMAS.items()
+    if "FAIL" in spec["statuses"]
+)
+URG_LIFECYCLE_ALLOWED_STATES = URG_MARKDOWN_ALLOWED_STATUSES_BY_SCHEMA[
+    URG_LIFECYCLE_SUMMARY_MARKDOWN_SCHEMA
+]
+URG_ASSESSMENT_ALLOWED_STATES = URG_MARKDOWN_ALLOWED_STATUSES_BY_SCHEMA[
+    URG_ASSESSMENT_MARKDOWN_SCHEMA
+]
+# Exported for import compatibility only; validation uses URG_MARKDOWN_ALLOWED_STATUSES_BY_SCHEMA.
+URG_MARKDOWN_ALLOWED_STATUSES = frozenset().union(
+    *(
+        statuses
+        for schema, statuses in URG_MARKDOWN_ALLOWED_STATUSES_BY_SCHEMA.items()
+        if schema not in (URG_LIFECYCLE_SUMMARY_MARKDOWN_SCHEMA, URG_ASSESSMENT_MARKDOWN_SCHEMA)
+    )
+)
 _BOOL_AUTHORITY_SCHEMAS = frozenset({
     URG_EVIDENCE_READBACK_MARKDOWN_SCHEMA,
     URG_CRITERION_FILE_AUDIT_MARKDOWN_SCHEMA,
@@ -57,7 +82,11 @@ def validate_urg_markdown_receipt(payload: Mapping[str, Any]) -> list[str]:
         if is_lc
         else (payload.get("state") if is_as else payload.get("status"))
     )
-    if not (is_lc or is_as) and status == "FAIL" and schema in URG_MARKDOWN_RECEIPT_SCHEMAS and payload.get("valid") is True:
+    if (
+        schema in _FAIL_STATUS_SCHEMAS
+        and status == "FAIL"
+        and payload.get("valid") is True
+    ):
         return ["urg_markdown_receipt_failed"]
 
     is_rb = schema == URG_EVIDENCE_READBACK_MARKDOWN_SCHEMA
@@ -77,11 +106,7 @@ def validate_urg_markdown_receipt(payload: Mapping[str, Any]) -> list[str]:
             or ("execution_allowed" in payload and payload["execution_allowed"] is not False)
         )
 
-    allowed_statuses = (
-        URG_LIFECYCLE_ALLOWED_STATES
-        if is_lc
-        else (URG_ASSESSMENT_ALLOWED_STATES if is_as else URG_MARKDOWN_ALLOWED_STATUSES)
-    )
+    allowed_statuses = URG_MARKDOWN_ALLOWED_STATUSES_BY_SCHEMA.get(schema, frozenset())
     if (
         schema not in URG_MARKDOWN_RECEIPT_SCHEMAS
         or payload.get("valid") is not True

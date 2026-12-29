@@ -380,10 +380,10 @@ class ReturnPackageValidatorTests(unittest.TestCase):
 
     def test_urg_evidence_gaps_readback_markdown_receipt_validation(self) -> None:
         import hashlib
-        md_text = "# Evidence Gaps Readback\n\n- status: `HOLD`\n"
+        md_text = "# Evidence Gaps Readback\n\n- status: `PASS`\n"
         base = {
             "schema": "wellmanifest.urg/evidence-gaps-readback-markdown/v1alpha1",
-            "valid": True, "status": "HOLD", "readback_digest": "sha256:" + "e" * 64,
+            "valid": True, "status": "PASS", "readback_digest": "sha256:" + "e" * 64,
             "markdown_digest": "sha256:" + hashlib.sha256(md_text.encode("utf-8")).hexdigest(),
             "markdown": md_text, "authority": False, "execution_allowed": False,
             "auto_import": False, "acceptance_granted": False, "production_gate": "HOLD",
@@ -391,7 +391,7 @@ class ReturnPackageValidatorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tp = Path(tmp)
             r_ok = validate_return_package(_write_bundle(tp, {"urg/rb.json": _json_bytes(base)}, name="rb-ok.zip"), expected_scope=SCOPE, expected_audience="client")
-            self.assertEqual((r_ok["status"], r_ok["findings"], r_ok["checks"]["urg_v1alpha2"]["artifacts"][0]["source_status"]), ("PASS", [], "HOLD"))
+            self.assertEqual((r_ok["status"], r_ok["findings"], r_ok["checks"]["urg_v1alpha2"]["artifacts"][0]["source_status"]), ("PASS", [], "PASS"))
             for i, bad in enumerate((dict(base, authority=True), dict(base, execution_allowed=True))):
                 r_bad = validate_return_package(_write_bundle(tp, {"urg/rb.json": _json_bytes(bad)}, name=f"rb-b{i}.zip"), expected_scope=SCOPE, expected_audience="client")
                 self.assertEqual(r_bad["status"], "FAIL"); self.assertIn("urg_markdown_receipt_invalid", r_bad["findings"])
@@ -439,8 +439,14 @@ class ReturnPackageValidatorTests(unittest.TestCase):
             "promotes_criteria": 0,
         }
         tampered = dict(base, markdown="# Tampered\n")
-        failed = dict(base, status="FAIL")
+        failed = {
+            "schema": "wellmanifest.urg/evidence-gaps-readback-markdown/v1alpha1",
+            "valid": True, "status": "FAIL", "readback_digest": "sha256:" + "b" * 64,
+            "markdown_digest": md_digest, "authority": False, "execution_allowed": False,
+            "auto_import": False, "acceptance_granted": False, "production_gate": "HOLD",
+        }
         bad_cases = [
+            dict(base, status="FAIL"),
             dict(base, acceptance_granted=True),
             dict(base, grants_execution_authority=True),
             dict(base, production_gate="PASS"),
