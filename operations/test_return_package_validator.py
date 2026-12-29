@@ -379,6 +379,51 @@ class ReturnPackageValidatorTests(unittest.TestCase):
             self.assertEqual(urg_check["artifact_count"], 3)
             self.assertTrue(all(a["codes"] == [] and a["source_status"] == "HOLD" for a in urg_check["artifacts"]))
 
+    def test_urg_evidence_join_markdown_receipt_validation(self) -> None:
+        import hashlib
+
+        md_text = "# Evidence Join Qualification\n\n- status: `HOLD`\n"
+        md_digest = "sha256:" + hashlib.sha256(md_text.encode("utf-8")).hexdigest()
+        valid_receipt = {
+            "schema": "wellmanifest.urg/evidence-join-qualification-markdown/v1alpha1",
+            "valid": True,
+            "status": "HOLD",
+            "report_digest": "sha256:" + "c" * 64,
+            "markdown_digest": md_digest,
+            "markdown": md_text,
+            "authority": "advisory_only",
+            "grants_execution_authority": False,
+            "task_level_promotion_allowed": False,
+            "auto_import": False,
+            "acceptance_granted": False,
+            "production_gate": "HOLD",
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            b_ok = _write_bundle(tmp_path, {"urg/ej.json": _json_bytes(valid_receipt)}, name="ej-ok.zip")
+            r_ok = validate_return_package(b_ok, expected_scope=SCOPE, expected_audience="client")
+            self.assertEqual(r_ok["status"], "PASS", r_ok)
+            self.assertEqual(r_ok["findings"], [])
+            self.assertEqual(r_ok["checks"]["urg_v1alpha2"]["artifacts"][0]["source_status"], "HOLD")
+
+            b_promo = _write_bundle(
+                tmp_path,
+                {"urg/ej.json": _json_bytes(dict(valid_receipt, task_level_promotion_allowed=True))},
+                name="ej-promo.zip",
+            )
+            r_promo = validate_return_package(b_promo, expected_scope=SCOPE, expected_audience="client")
+            self.assertEqual(r_promo["status"], "FAIL")
+            self.assertIn("urg_markdown_receipt_invalid", r_promo["findings"])
+
+            b_tamp = _write_bundle(
+                tmp_path,
+                {"urg/ej.json": _json_bytes(dict(valid_receipt, markdown="# Tampered\n"))},
+                name="ej-tamp.zip",
+            )
+            r_tamp = validate_return_package(b_tamp, expected_scope=SCOPE, expected_audience="client")
+            self.assertEqual(r_tamp["status"], "FAIL")
+            self.assertIn("urg_markdown_digest_mismatch", r_tamp["findings"])
+
     def test_urg_markdown_receipt_tampered_and_invalid_invariants_fail(self) -> None:
         import hashlib
 
