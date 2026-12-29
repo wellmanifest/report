@@ -162,10 +162,10 @@
       "id": "consolidate_multi_agent_readback",
       "name": "consolidate_multi_agent_readback",
       "uri": "proc://wellmanifest-report/consolidate-multi-agent-readback/v1",
-      "desc": "Consolidate multi-agent per-task readback receipts with exact cycle binding, eventId deduplication, conflict preservation, and independent verifier checks without granting authority.",
+      "desc": "Consolidate multi-agent per-task readback receipts with exact cycle binding, eventId deduplication, conflict preservation, explicit redacted-derivative vs original SHA-256 provenance links, optional bundle artifact cross-checking, and independent verifier checks without granting authority.",
       "effects": ["pure"],
       "runtimeRef": "operations/multi_agent_readback.py:consolidate_multi_agent_readback",
-      "tags": ["report", "readback", "multi-agent", "r653-p4"],
+      "tags": ["report", "readback", "multi-agent", "r653-p4", "r655-e"],
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -174,7 +174,8 @@
           "expected_exchange": {"type": "object"},
           "expected_repos": {"type": "array", "items": {"type": "string"}},
           "receipts": {"type": "array", "items": {"type": "object"}},
-          "allow_partial": {"type": "boolean"}
+          "allow_partial": {"type": "boolean"},
+          "bundle_artifacts": {"type": ["object", "null"]}
         }
       },
       "outputSchema": {
@@ -189,6 +190,8 @@
           "deduplicated_count",
           "receipts",
           "conflicts",
+          "redacted_derivatives",
+          "artifact_cross_check",
           "status_counts",
           "acceptance_summary",
           "findings",
@@ -208,6 +211,8 @@
           "deduplicated_count": {"type": "integer", "minimum": 0},
           "receipts": {"type": "array", "items": {"type": "object"}},
           "conflicts": {"type": "array", "items": {"type": "object"}},
+          "redacted_derivatives": {"type": "array", "items": {"type": "object"}},
+          "artifact_cross_check": {"type": ["object", "null"]},
           "status_counts": {"type": "object"},
           "acceptance_summary": {"type": "object"},
           "findings": {"type": "array", "items": {"type": "string"}},

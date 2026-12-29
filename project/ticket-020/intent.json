@@ -1,0 +1,97 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-020",
+  "summary": "Preserve original and redacted derivative SHA-256 links in multi-agent readback",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-020/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "operations/multi_agent_readback.py",
+    "operations/dockuri.json",
+    "operations/test_multi_agent_readback.py",
+    "operations/test_dockuri_manifest.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "de248b984c34f7ca82bc75864177af0a42cd4fba",
+    "targetBranch": "main",
+    "outcome": "Extend operations/multi_agent_readback.py and operations/dockuri.json to preserve explicit redacted-derivative vs original SHA-256 links and perform optional fail-closed bundle artifact cross-checks for Atlas r6.55 Lane E without equating hashes or promoting statuses.",
+    "nonGoals": [
+      "Modifying report_io.py, return_bundle.py, conformance.py, return_package_validator.py, models/, or VERSION.",
+      "Auto-accepting receipts or equating redacted derivative digests to originals.",
+      "Granting execution, auto-import, approval, or production authority."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 30,
+    "budgets": {
+      "maxImplementationFiles": 4,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Keep backward compatibility with optional redactedEvidence per receipt and optional bundle_artifacts parameter in consolidate_multi_agent_readback (< 500 lines); emit redacted_derivatives and artifact_cross_check inside readback_digest with hashes_equated: false and unchanged receipt statuses.",
+      "components": [
+        {
+          "name": "multi-agent-readback",
+          "paths": [
+            "operations/multi_agent_readback.py",
+            "operations/dockuri.json",
+            "operations/test_multi_agent_readback.py",
+            "operations/test_dockuri_manifest.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Add optional redactedEvidence receipt field, optional bundle_artifacts parameter, and redacted_derivatives / artifact_cross_check output fields to consolidate_multi_agent_readback and operations/dockuri.json."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s operations -p 'test_multi_agent_readback.py' -v"
+        ],
+        "evidence": "operations/test_multi_agent_readback.py"
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s operations -p 'test_multi_agent_readback.py' -v"
+        ],
+        "evidence": "operations/test_multi_agent_readback.py"
+      },
+      {
+        "criterion": "AC-03",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 ruff check operations/multi_agent_readback.py operations/test_multi_agent_readback.py operations/test_dockuri_manifest.py",
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s operations -p 'test_*.py' -v",
+          "PYTHONDONTWRITEBYTECODE=1 ./project/governance-check.sh"
+        ],
+        "evidence": "operations/dockuri.json"
+      }
+    ]
+  }
+}
