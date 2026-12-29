@@ -8,10 +8,12 @@ import posixpath
 import re
 import stat
 import subprocess
+from collections.abc import Mapping, Sequence
 from pathlib import Path, PurePosixPath
 from typing import Any
 
 try:
+    from .incremental_readback import _scan_payload
     from .report_io import (
         MAX_BYTES,
         ContractError,
@@ -21,6 +23,7 @@ try:
         safe_path,
     )
 except ImportError:  # pragma: no cover - direct script / operations sys.path import
+    from incremental_readback import _scan_payload
     from report_io import (
         MAX_BYTES,
         ContractError,
@@ -29,6 +32,13 @@ except ImportError:  # pragma: no cover - direct script / operations sys.path im
         reject_symlink_ancestors,
         safe_path,
     )
+
+LOCAL_CONFORMANCE_MARKDOWN_SCHEMA = (
+    "wellmanifest.report/local-conformance-markdown/v1"
+)
+_HYGIENE_CODES = frozenset(
+    {"host_path_leak", "secret_pattern_detected", "payment_card_pan_forbidden"}
+)
 
 
 def _check_git_repo_origin(root: Path, owner: str, reject: Any) -> bool:
@@ -175,3 +185,113 @@ def validate_local(
     ):
         reject("Unable to read owning Git repository and canonical report artifacts.")
     return errors
+
+
+def _md_cell(value: Any) -> str:
+    if value is None:
+        return "-"
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    text = str(value).replace("\r", " ").replace("\n", " ").replace("|", r"\|").strip()
+    return text if text else "-"
+
+
+def render_local_validation_markdown(
+    manifest: Mapping[str, Any],
+    findings: Sequence[Mapping[str, Any]],
+) -> dict[str, Any]:
+    """Render local artifact validation results as deterministic read-only Markdown.
+
+    If any secret, host-path, or Luhn-PAN hygiene finding is detected in either
+    ``manifest`` or ``findings``, metadata and non-hygiene messages are redacted
+    to ``<redacted>`` so raw sensitive text is never emitted.
+    """
+    if not isinstance(manifest, Mapping):
+        raise ValueError("invalid_local_manifest_payload")
+    if isinstance(findings, (str, bytes)) or not isinstance(findings, Sequence):
+        raise ValueError("invalid_local_findings_payload")
+
+    normalized: list[dict[str, str]] = []
+    for item in findings:
+        if not isinstance(item, Mapping):
+            raise ValueError("invalid_local_findings_payload")
+        normalized.append(
+            {
+                "code": str(item.get("code", "")),
+                "message": str(item.get("message", "")),
+            }
+        )
+
+    sec_findings: list[str] = []
+    _scan_payload(manifest, sec_findings)
+    _scan_payload(normalized, sec_findings)
+    has_hygiene = any(code in _HYGIENE_CODES for code in sec_findings)
+    if has_hygiene:
+        normalized = [
+            {"code": row["code"], "message": "<redacted>"} for row in normalized
+        ]
+    for code in sec_findings:
+        normalized.append(
+            {"code": "RPT-HYGIENE-001", "message": f"Hygiene finding: {code}"}
+        )
+
+    normalized.sort(key=lambda row: (row["code"], row["message"]))
+    doc = manifest.get("document") if isinstance(manifest.get("document"), Mapping) else {}
+    if has_hygiene:
+        owner = "<redacted>"
+        report_id = "<redacted>"
+        document_path = "<redacted>"
+    else:
+        owner = _md_cell(manifest.get("owner"))
+        report_id = _md_cell(manifest.get("id"))
+        document_path = _md_cell(doc.get("path"))
+
+    valid = not normalized
+    status = "PASS" if valid else "FAIL"
+    lines = [
+        "# Report Local Artifact Validation",
+        "",
+        f"- `status`: `{status}` | `valid`: `{_md_cell(valid)}`",
+        f"- `owner`: `{owner}` | `id`: `{report_id}`",
+        f"- `document_path`: `{document_path}` | `finding_count`: `{len(normalized)}`",
+        "",
+        "## Findings",
+        "",
+    ]
+    if normalized:
+        lines.extend(["| Code | Message |", "| --- | --- |"])
+        for row in normalized:
+            lines.append(
+                f"| `{_md_cell(row['code'])}` | `{_md_cell(row['message'])}` |"
+            )
+    else:
+        lines.append("_none_")
+
+    lines.extend(
+        [
+            "",
+            "## Authority Boundaries",
+            "",
+            "- `authority`: `false`",
+            "- `auto_import`: `false`",
+            "- `execution_allowed`: `false`",
+            "- `acceptance_granted`: `false`",
+            "- `production_gate`: `HOLD`",
+        ]
+    )
+    markdown = "\n".join(lines) + "\n"
+    markdown_digest = "sha256:" + hashlib.sha256(markdown.encode("utf-8")).hexdigest()
+    return {
+        "schema": LOCAL_CONFORMANCE_MARKDOWN_SCHEMA,
+        "status": status,
+        "valid": valid,
+        "finding_count": len(normalized),
+        "findings": normalized,
+        "markdown_digest": markdown_digest,
+        "markdown": markdown,
+        "authority": False,
+        "auto_import": False,
+        "execution_allowed": False,
+        "acceptance_granted": False,
+        "production_gate": "HOLD",
+    }
