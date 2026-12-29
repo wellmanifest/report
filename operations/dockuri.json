@@ -231,7 +231,7 @@
       "uri": "proc://wellmanifest-report/validate-criterion-report/v1",
       "desc": "Structurally validate URG criterion-evidence-gaps/v1alpha1 and criterion-evidence-file-audit/v1alpha1 reports without reading referenced files or granting acceptance.",
       "effects": ["pure"],
-      "runtimeRef": "operations/criterion_report.py:validate_criterion_report",
+      "runtimeRef": "operations/criterion_report.py:validate_criterion_report_dockuri",
       "tags": ["report", "urg", "criterion-report", "atlas-r655"],
       "inputSchema": {
         "type": "object",

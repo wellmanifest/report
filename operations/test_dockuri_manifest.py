@@ -116,11 +116,12 @@ class ReportDockuriManifestTests(unittest.TestCase):
         self.assertEqual(cr_op["effects"], ["pure"])
         self.assertEqual(
             cr_op["runtimeRef"],
-            "operations/criterion_report.py:validate_criterion_report",
+            "operations/criterion_report.py:validate_criterion_report_dockuri",
         )
         self.assertIn("criterion-report", cr_op["tags"])
         self.assertIs(cr_op["inputSchema"]["additionalProperties"], False)
         self.assertIs(cr_op["outputSchema"]["additionalProperties"], False)
+        self.assertEqual(cr_op["outputSchema"]["required"], ["findings"])
         self.assertEqual(cr_op["outputSchema"]["properties"]["findings"]["items"]["type"], "string")
 
         bn_op = by_id["build_bottleneck_report"]
@@ -233,7 +234,7 @@ class ReportDockuriManifestTests(unittest.TestCase):
         op = next(item for item in manifest["operations"] if item["id"] == "validate_criterion_report")
         rel_path, symbol = op["runtimeRef"].split(":", 1)
         fn = getattr(_load_module_from_path(rel_path), symbol)
-        self.assertEqual(fn({}), ["urg_criterion_invalid"])
+        self.assertEqual(fn(payload={}), {"findings": ["urg_criterion_invalid"]})
         from return_bundle import canonical_sha256
 
         row = {
@@ -267,7 +268,9 @@ class ReportDockuriManifestTests(unittest.TestCase):
             "auto_import": False,
             "production_gate": "HOLD",
         }
-        self.assertEqual(fn(payload), [])
+        self.assertEqual(fn(payload=payload), {"findings": []})
+        altered = dict(payload, report_digest="sha256:" + "0" * 64)
+        self.assertEqual(fn(payload=altered), {"findings": ["urg_criterion_digest_mismatch"]})
 
     def test_build_bottleneck_report_smoke_invocation(self) -> None:
         manifest = decode(MANIFEST_PATH.read_text(encoding="utf-8"))

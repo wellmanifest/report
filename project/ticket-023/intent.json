@@ -1,0 +1,84 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-023",
+  "summary": "Return the declared DockURI findings object for criterion reports",
+  "workstream": "integration",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-023/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "operations/criterion_report.py",
+    "operations/dockuri.json",
+    "operations/test_dockuri_manifest.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "34d6b8e59cdf0dde192ac6f56f3fde8ed7d8f1c9",
+    "targetBranch": "main",
+    "outcome": "Match the existing criterion-report DockURI output schema while preserving the Python list API.",
+    "nonGoals": [
+      "Changing URG schemas or verdicts",
+      "Deployment, execution grants or independent acceptance"
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 15,
+    "budgets": {
+      "maxImplementationFiles": 3,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Adapt findings at the manifest runtime boundary. Keep the existing validator as the single source of findings.",
+      "components": [
+        {
+          "name": "criterion-report",
+          "paths": [
+            "operations/criterion_report.py",
+            "operations/dockuri.json",
+            "operations/test_dockuri_manifest.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert this ticket commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python -m unittest discover -s operations -p test_dockuri_manifest.py"
+        ],
+        "evidence": "operations/test_dockuri_manifest.py"
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "python -m unittest discover -s operations",
+          "./project/governance-check.sh"
+        ],
+        "evidence": "operations/test_dockuri_manifest.py"
+      }
+    ]
+  }
+}
