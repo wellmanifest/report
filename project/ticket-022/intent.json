@@ -1,0 +1,89 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-022",
+  "summary": "Add read-only Atlas r6.56 bottleneck report operation and DockURI entry",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-022/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "operations/bottleneck_report.py",
+    "operations/dockuri.json",
+    "operations/test_bottleneck_report.py",
+    "operations/test_dockuri_manifest.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "804b1d094f77502355c5570c35f512b58fe89dc1",
+    "targetBranch": "main",
+    "outcome": "Add pure read-only Atlas r6.56 bottleneck report builder operations/bottleneck_report.py:build_bottleneck_report, unit tests, and DockURI v1 registration (6 -> 7 ops) without side effects or granting authority.",
+    "nonGoals": [
+      "Modifying multi_agent_readback.py, criterion_report.py, return_bundle.py, return_package_validator.py, or VERSION.",
+      "Creating a scheduler, mutating repositories, imputing missing timestamps, or granting acceptance."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 30,
+    "budgets": {
+      "maxImplementationFiles": 4,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Follow operations/multi_agent_readback.py conventions: pure stdlib module (< 450 lines) reusing canonical_sha256 and ContractError, fail-closed hygiene and verifier checks, non-imputed p50/p90 elapsed stats, scope-checked window comparison, and closed DockURI schema.",
+      "components": [
+        {
+          "name": "bottleneck-report",
+          "paths": [
+            "operations/bottleneck_report.py",
+            "operations/test_bottleneck_report.py",
+            "operations/dockuri.json",
+            "operations/test_dockuri_manifest.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Add build_bottleneck_report (proc://wellmanifest-report/build-bottleneck-report/v1) to operations/dockuri.json."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s operations -p 'test_bottleneck_report.py' -v"
+        ],
+        "evidence": "operations/test_bottleneck_report.py"
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 ruff check operations/bottleneck_report.py operations/test_bottleneck_report.py operations/test_dockuri_manifest.py",
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s operations -p 'test_*.py' -q",
+          "PYTHONDONTWRITEBYTECODE=1 ./project/governance-check.sh"
+        ],
+        "evidence": "operations/dockuri.json"
+      }
+    ]
+  }
+}

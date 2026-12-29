@@ -52,7 +52,7 @@ class ReportDockuriManifestTests(unittest.TestCase):
         self.assertIs(manifest["grants_execution_authority"], False)
 
         ops = manifest["operations"]
-        self.assertEqual(len(ops), 6)
+        self.assertEqual(len(ops), 7)
         ids = [op["id"] for op in ops]
         uris = [op["uri"] for op in ops]
         self.assertEqual(len(ids), len(set(ids)))
@@ -122,6 +122,17 @@ class ReportDockuriManifestTests(unittest.TestCase):
         self.assertIs(cr_op["inputSchema"]["additionalProperties"], False)
         self.assertIs(cr_op["outputSchema"]["additionalProperties"], False)
         self.assertEqual(cr_op["outputSchema"]["properties"]["findings"]["items"]["type"], "string")
+
+        bn_op = by_id["build_bottleneck_report"]
+        self.assertEqual(bn_op["name"], "build_bottleneck_report")
+        self.assertEqual(bn_op["uri"], "proc://wellmanifest-report/build-bottleneck-report/v1")
+        self.assertEqual(bn_op["effects"], ["pure"])
+        self.assertEqual(bn_op["runtimeRef"], "operations/bottleneck_report.py:build_bottleneck_report")
+        self.assertIn("atlas-r656", bn_op["tags"])
+        self.assertIs(bn_op["outputSchema"]["properties"]["execution_allowed"]["const"], False)
+        self.assertIs(bn_op["outputSchema"]["properties"]["auto_import"]["const"], False)
+        self.assertIs(bn_op["outputSchema"]["properties"]["acceptance_granted"]["const"], False)
+        self.assertEqual(bn_op["outputSchema"]["properties"]["production_gate"]["const"], "HOLD")
 
     def test_runtime_refs_resolve_to_callables(self) -> None:
         manifest = decode(MANIFEST_PATH.read_text(encoding="utf-8"))
@@ -257,6 +268,39 @@ class ReportDockuriManifestTests(unittest.TestCase):
             "production_gate": "HOLD",
         }
         self.assertEqual(fn(payload), [])
+
+    def test_build_bottleneck_report_smoke_invocation(self) -> None:
+        manifest = decode(MANIFEST_PATH.read_text(encoding="utf-8"))
+        op = next(item for item in manifest["operations"] if item["id"] == "build_bottleneck_report")
+        rel_path, symbol = op["runtimeRef"].split(":", 1)
+        fn = getattr(_load_module_from_path(rel_path), symbol)
+        exchange = {"release": "r6.56", "revision": "20261229-131347Z", "deltaSha": "a" * 64}
+        result = fn(
+            expected_exchange=exchange,
+            expected_repos=["uritime/urireactor"],
+            records=[
+                {
+                    "eventId": "evt-bn-smoke",
+                    "repo": "uritime/urireactor",
+                    "taskRef": "ticket-069",
+                    "stage": "MERGED",
+                    "actor": "agent:gemini",
+                    "sourceHash": "b" * 64,
+                    "exchange": exchange,
+                    "startedAt": "2026-12-29T13:19:00Z",
+                    "endedAt": "2026-12-29T13:23:19Z",
+                }
+            ],
+            as_of="2026-12-29T13:30:00Z",
+            window_hours=1.0,
+        )
+        self.assertEqual(result["status"], "PASS")
+        self.assertIs(result["valid"], True)
+        self.assertEqual(result["overall"]["accepted_unique_criteria"], 0)
+        self.assertIs(result["execution_allowed"], False)
+        self.assertIs(result["auto_import"], False)
+        self.assertIs(result["acceptance_granted"], False)
+        self.assertEqual(result["production_gate"], "HOLD")
 
 
 if __name__ == "__main__":
