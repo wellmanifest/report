@@ -398,6 +398,26 @@ class ReturnPackageValidatorTests(unittest.TestCase):
             r_tamp = validate_return_package(_write_bundle(tp, {"urg/rb.json": _json_bytes(dict(base, markdown="# Tampered\n"))}, name="rb-t.zip"), expected_scope=SCOPE, expected_audience="client")
             self.assertEqual(r_tamp["status"], "FAIL"); self.assertIn("urg_markdown_digest_mismatch", r_tamp["findings"])
 
+    def test_urg_criterion_file_audit_markdown_receipt_validation(self) -> None:
+        md_text = "# Criterion Evidence File Audit\n\n- status: `UNKNOWN`\n"
+        base = {
+            "schema": "wellmanifest.urg/criterion-evidence-file-audit-markdown/v1alpha1",
+            "valid": True, "status": "UNKNOWN", "report_digest": "sha256:" + "f" * 64,
+            "markdown_digest": "sha256:" + hashlib.sha256(md_text.encode("utf-8")).hexdigest(),
+            "markdown": md_text, "authority": False, "execution_allowed": False,
+            "auto_import": False, "acceptance_granted": False, "production_gate": "HOLD",
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            tp = Path(tmp)
+            r_ok = validate_return_package(_write_bundle(tp, {"urg/cfa.json": _json_bytes(base)}, name="cfa-ok.zip"), expected_scope=SCOPE, expected_audience="client")
+            self.assertEqual((r_ok["status"], r_ok["findings"], r_ok["checks"]["urg_v1alpha2"]["artifacts"][0]["source_status"]), ("PASS", [], "UNKNOWN"))
+            r_fail = validate_return_package(_write_bundle(tp, {"urg/cfa.json": _json_bytes(dict(base, status="FAIL"))}, name="cfa-f.zip"), expected_scope=SCOPE, expected_audience="client")
+            self.assertEqual(r_fail["status"], "FAIL"); self.assertIn("urg_markdown_receipt_failed", r_fail["findings"])
+            r_tamp = validate_return_package(_write_bundle(tp, {"urg/cfa.json": _json_bytes(dict(base, markdown="# Tampered\n"))}, name="cfa-t.zip"), expected_scope=SCOPE, expected_audience="client")
+            self.assertEqual(r_tamp["status"], "FAIL"); self.assertIn("urg_markdown_digest_mismatch", r_tamp["findings"])
+            r_auth = validate_return_package(_write_bundle(tp, {"urg/cfa.json": _json_bytes(dict(base, authority=True))}, name="cfa-a.zip"), expected_scope=SCOPE, expected_audience="client")
+            self.assertEqual(r_auth["status"], "FAIL"); self.assertIn("urg_markdown_receipt_invalid", r_auth["findings"])
+
     def test_urg_markdown_receipt_tampered_and_invalid_invariants_fail(self) -> None:
         import hashlib
 

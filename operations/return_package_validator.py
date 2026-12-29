@@ -12,7 +12,6 @@ Never mutates repository state and never grants execution, import, or acceptance
 
 from __future__ import annotations
 
-import hashlib
 import io
 import re
 import zipfile
@@ -32,6 +31,17 @@ try:
         canonical_sha256,
         verify_return_bundle_zip,
     )
+    from .urg_markdown_receipt import (
+        URG_CRITERION_FILE_AUDIT_MARKDOWN_SCHEMA,
+        URG_EVIDENCE_JOIN_MARKDOWN_SCHEMA,
+        URG_EVIDENCE_READBACK_MARKDOWN_SCHEMA,
+        URG_EXT_INDEX_MARKDOWN_SCHEMA,
+        URG_GAP_PRIORITY_MARKDOWN_SCHEMA,
+        URG_MARKDOWN_ALLOWED_STATUSES,
+        URG_MARKDOWN_RECEIPT_SCHEMAS,
+        URG_TEXT_GAP_MARKDOWN_SCHEMA,
+        validate_urg_markdown_receipt as _validate_urg_markdown_receipt,
+    )
 except ImportError:  # pragma: no cover - direct script / operations sys.path import
     import criterion_report
     from conformance import validate as validate_report
@@ -42,6 +52,17 @@ except ImportError:  # pragma: no cover - direct script / operations sys.path im
         MAX_BUNDLE_ZIP_BYTES,
         canonical_sha256,
         verify_return_bundle_zip,
+    )
+    from urg_markdown_receipt import (
+        URG_CRITERION_FILE_AUDIT_MARKDOWN_SCHEMA,
+        URG_EVIDENCE_JOIN_MARKDOWN_SCHEMA,
+        URG_EVIDENCE_READBACK_MARKDOWN_SCHEMA,
+        URG_EXT_INDEX_MARKDOWN_SCHEMA,
+        URG_GAP_PRIORITY_MARKDOWN_SCHEMA,
+        URG_MARKDOWN_ALLOWED_STATUSES,
+        URG_MARKDOWN_RECEIPT_SCHEMAS,
+        URG_TEXT_GAP_MARKDOWN_SCHEMA,
+        validate_urg_markdown_receipt as _validate_urg_markdown_receipt,
     )
 
 RETURN_PACKAGE_VALIDATION_SCHEMA = "wellmanifest.report/return-package-validation/v1"
@@ -55,13 +76,6 @@ REPORT_SCHEMAS = frozenset({
 })
 URG_GAP_SCHEMA = "wellmanifest.urg/gap/v1alpha2"
 URG_ASSESSMENT_SCHEMA = "wellmanifest.urg/assessment/v1alpha1"
-URG_TEXT_GAP_MARKDOWN_SCHEMA = "wellmanifest.urg/text-gap-source-resolution-markdown/v1alpha1"
-URG_EXT_INDEX_MARKDOWN_SCHEMA = "wellmanifest.urg/external-source-index-verification-markdown/v1alpha1"
-URG_EVIDENCE_JOIN_MARKDOWN_SCHEMA = "wellmanifest.urg/evidence-join-qualification-markdown/v1alpha1"
-URG_GAP_PRIORITY_MARKDOWN_SCHEMA = "wellmanifest.urg/planfile-gap-priority-markdown/v1alpha1"
-URG_EVIDENCE_READBACK_MARKDOWN_SCHEMA = "wellmanifest.urg/evidence-gaps-readback-markdown/v1alpha1"
-URG_MARKDOWN_RECEIPT_SCHEMAS = frozenset({URG_TEXT_GAP_MARKDOWN_SCHEMA, URG_EXT_INDEX_MARKDOWN_SCHEMA, URG_EVIDENCE_JOIN_MARKDOWN_SCHEMA, URG_GAP_PRIORITY_MARKDOWN_SCHEMA, URG_EVIDENCE_READBACK_MARKDOWN_SCHEMA})
-URG_MARKDOWN_ALLOWED_STATUSES = frozenset({"PASS", "HOLD", "UNKNOWN", "QUALIFIED"})
 URG_STATES = frozenset({"unknown", "access_denied", "partial", "resolved", "contradicted"})
 URG_IGNORED_REASONS = frozenset({
     "source_not_accepted", "scope_mismatch", "target_mismatch", "property_mismatch",
@@ -287,44 +301,6 @@ def _validate_urg_assessment(payload: Mapping[str, Any]) -> list[str]:
             or entry["reason"] not in URG_IGNORED_REASONS
         ):
             return ["urg_assessment_invalid"]
-    return []
-
-
-def _validate_urg_markdown_receipt(payload: Mapping[str, Any]) -> list[str]:
-    schema, status = payload.get("schema"), payload.get("status")
-    if status == "FAIL" and schema in URG_MARKDOWN_RECEIPT_SCHEMAS and payload.get("valid") is True:
-        return ["urg_markdown_receipt_failed"]
-    is_rb = schema == URG_EVIDENCE_READBACK_MARKDOWN_SCHEMA
-    rep = payload.get("readback_digest" if is_rb else "report_digest")
-    md_sha = payload.get("markdown_digest")
-    auth_bad = (
-        (payload.get("authority") is not False or payload.get("execution_allowed") is not False)
-        if is_rb else (payload.get("authority") != "advisory_only" or payload.get("grants_execution_authority") is not False
-                      or ("execution_allowed" in payload and payload["execution_allowed"] is not False)))
-    if (schema not in URG_MARKDOWN_RECEIPT_SCHEMAS or payload.get("valid") is not True
-            or not isinstance(status, str) or status not in URG_MARKDOWN_ALLOWED_STATUSES
-            or not isinstance(rep, str) or not _URG_SHA256_RE.fullmatch(rep)
-            or not isinstance(md_sha, str) or not _URG_SHA256_RE.fullmatch(md_sha)
-            or auth_bad or payload.get("production_gate") != "HOLD"
-            or any(payload.get(k) is not False for k in ("auto_import", "acceptance_granted"))
-            or ("bytes" in payload and (type(payload["bytes"]) is not int or payload["bytes"] < 0))
-            or ("deterministic" in payload and payload["deterministic"] is not True)):
-        return ["urg_markdown_receipt_invalid"]
-    if schema in (URG_TEXT_GAP_MARKDOWN_SCHEMA, URG_GAP_PRIORITY_MARKDOWN_SCHEMA):
-        pk = "promotes_criteria" if schema == URG_TEXT_GAP_MARKDOWN_SCHEMA else "criteria_promoted"
-        if (payload.get("blanket_import_allowed") is not False or type(payload.get(pk)) is not int
-                or payload.get(pk) != 0 or (schema == URG_TEXT_GAP_MARKDOWN_SCHEMA and payload.get("auto_reopen_done_cards") is not False)):
-            return ["urg_markdown_receipt_invalid"]
-    if schema in (URG_EXT_INDEX_MARKDOWN_SCHEMA, URG_EVIDENCE_JOIN_MARKDOWN_SCHEMA) and (
-            payload.get("task_level_promotion_allowed") is not False
-            or (schema == URG_EXT_INDEX_MARKDOWN_SCHEMA and payload.get("self_authenticating_accepted") is not False)):
-        return ["urg_markdown_receipt_invalid"]
-    if "markdown" in payload:
-        md = payload["markdown"]
-        if not isinstance(md, str):
-            return ["urg_markdown_receipt_invalid"]
-        if "sha256:" + hashlib.sha256(md.encode("utf-8")).hexdigest() != md_sha:
-            return ["urg_markdown_digest_mismatch"]
     return []
 
 
