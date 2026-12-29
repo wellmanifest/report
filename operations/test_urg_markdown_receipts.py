@@ -33,21 +33,25 @@ SHA_A = "sha256:" + ("a" * 64)
 def _sample_receipt(schema: str, *, markdown: str = "# Sample\n") -> dict:
     spec = SUPPORTED_URG_MARKDOWN_SCHEMAS[schema]
     md_sha = "sha256:" + hashlib.sha256(markdown.encode("utf-8")).hexdigest()
-    status_key = spec.get("status_key", "status")
-    return {
+    doc = {
         "schema": schema,
         "valid": True,
-        status_key: sorted(spec["statuses"])[0],
         spec["digest_key"]: SHA_A,
         "markdown_digest": md_sha,
         "markdown": markdown,
         **spec["constants"],
     }
+    if spec.get("gap_id_required"):
+        doc["gap_id"] = "urn:uritime:gap:sample-001"
+    else:
+        status_key = spec.get("status_key", "status")
+        doc[status_key] = sorted(spec["statuses"])[0]
+    return doc
 
 
 class UrgMarkdownReceiptsTests(unittest.TestCase):
     def test_all_nine_schemas_pass_and_report_is_deterministic(self) -> None:
-        self.assertEqual(len(SUPPORTED_URG_MARKDOWN_SCHEMAS), 9)
+        self.assertEqual(len(SUPPORTED_URG_MARKDOWN_SCHEMAS), 10)
         for schema in sorted(SUPPORTED_URG_MARKDOWN_SCHEMAS):
             rec = _sample_receipt(schema)
             res1 = validate_urg_markdown_receipt(rec)
@@ -105,8 +109,8 @@ class UrgMarkdownReceiptsTests(unittest.TestCase):
         self.assertEqual(res1["schema"], URG_MARKDOWN_RECEIPT_BATCH_SCHEMA)
         self.assertTrue(res1["valid"])
         self.assertEqual(res1["status"], "PASS")
-        self.assertEqual(res1["total"], 9)
-        self.assertEqual(res1["passed"], 9)
+        self.assertEqual(res1["total"], 10)
+        self.assertEqual(res1["passed"], 10)
         self.assertEqual(res1["failed"], 0)
         self.assertEqual(res1["missing_schemas"], [])
         self.assertEqual(res1["authority"], "advisory_only")
@@ -126,7 +130,7 @@ class UrgMarkdownReceiptsTests(unittest.TestCase):
         missing = validate_urg_markdown_receipt_batch(partial, require_all_supported=True)
         self.assertFalse(missing["valid"])
         self.assertIn("missing_supported_urg_schemas", missing["findings"])
-        self.assertEqual(len(missing["missing_schemas"]), 8)
+        self.assertEqual(len(missing["missing_schemas"]), 9)
 
         dup = validate_urg_markdown_receipt_batch([_sample_receipt(schemas[0]), _sample_receipt(schemas[0])])
         self.assertFalse(dup["valid"])
@@ -193,7 +197,7 @@ class TestSchemaLocalStatusParity(unittest.TestCase):
         ]
         self.assertEqual(
             set(URG_MARKDOWN_ALLOWED_STATUSES_BY_SCHEMA),
-            set(SUPPORTED_URG_MARKDOWN_SCHEMAS),
+            {s for s, sp in SUPPORTED_URG_MARKDOWN_SCHEMAS.items() if sp["statuses"]},
         )
         with tempfile.TemporaryDirectory() as tmp:
             tp = Path(tmp)

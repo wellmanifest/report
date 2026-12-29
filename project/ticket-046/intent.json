@@ -1,0 +1,89 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-046",
+  "summary": "support-10th-urg-gap-definition-markdown-schema",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-046/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "operations/return_package_validator.py",
+    "operations/test_urg_markdown_receipt.py",
+    "operations/test_urg_markdown_receipts.py",
+    "operations/urg_markdown_receipt.py",
+    "operations/urg_markdown_receipts.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "25b5c5a74e909c29da680a541df3f25b281a342f",
+    "targetBranch": "main",
+    "outcome": "Register the 10th URG Markdown schema wellmanifest.urg/gap-definition-markdown/v1alpha1 (from wellmanifest/urg#44/#45 2611595) across operations/urg_markdown_receipts.py, operations/urg_markdown_receipt.py, and operations/return_package_validator.py with unit and E2E tests (10/10 Markdown, 14/14 total URG schema parity).",
+    "nonGoals": [
+      "Modifying operations/dockuri.json or foreign worktrees.",
+      "Granting execution, auto-import, or acceptance authority."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 20,
+    "budgets": {
+      "maxImplementationFiles": 5,
+      "maxAffectedComponents": 2,
+      "maxPublicInterfaceChanges": 2,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Validate status-less gap-definition-markdown/v1alpha1 via strict urn:uritime:gap:* gap_id and prefixed gap_digest in both standalone and return-package validators; export extract_urg_markdown_source_status so return_package_validator.py stays <= 486 lines (< 500).",
+      "components": [
+        {
+          "name": "urg-markdown-receipt-validation",
+          "paths": [
+            "operations/urg_markdown_receipts.py",
+            "operations/urg_markdown_receipt.py",
+            "operations/test_urg_markdown_receipts.py",
+            "operations/test_urg_markdown_receipt.py"
+          ]
+        },
+        {
+          "name": "return-package-validator",
+          "paths": [
+            "operations/return_package_validator.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Export URG_GAP_DEFINITION_MARKDOWN_SCHEMA and extract_urg_markdown_source_status from operations/urg_markdown_receipt.py.",
+        "Support gap-definition-markdown/v1alpha1 in SUPPORTED_URG_MARKDOWN_SCHEMAS."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s operations -p 'test_*.py'",
+          "./project/governance-check.sh"
+        ],
+        "evidence": "project/ticket-046/README.md"
+      }
+    ]
+  }
+}

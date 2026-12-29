@@ -23,6 +23,7 @@ from urg_markdown_receipt import (  # noqa: E402
     URG_EVIDENCE_JOIN_MARKDOWN_SCHEMA,
     URG_EVIDENCE_READBACK_MARKDOWN_SCHEMA,
     URG_EXT_INDEX_MARKDOWN_SCHEMA,
+    URG_GAP_DEFINITION_MARKDOWN_SCHEMA,
     URG_GAP_PRIORITY_MARKDOWN_SCHEMA,
     URG_LIFECYCLE_SUMMARY_MARKDOWN_SCHEMA,
     URG_MARKDOWN_RECEIPT_SCHEMAS,
@@ -54,11 +55,12 @@ def _base_criterion_audit(status: str = "PASS", md: str = "# Criterion Evidence 
 
 class UrgMarkdownReceiptTests(unittest.TestCase):
     def test_schema_registry_contains_nine_schemas_with_parity(self) -> None:
-        self.assertEqual(len(URG_MARKDOWN_RECEIPT_SCHEMAS), 9)
+        self.assertEqual(len(URG_MARKDOWN_RECEIPT_SCHEMAS), 10)
         self.assertIn(URG_CRITERION_FILE_AUDIT_MARKDOWN_SCHEMA, URG_MARKDOWN_RECEIPT_SCHEMAS)
         self.assertIn(URG_CRITERION_GAPS_MARKDOWN_SCHEMA, URG_MARKDOWN_RECEIPT_SCHEMAS)
         self.assertIn(URG_LIFECYCLE_SUMMARY_MARKDOWN_SCHEMA, URG_MARKDOWN_RECEIPT_SCHEMAS)
         self.assertIn(URG_ASSESSMENT_MARKDOWN_SCHEMA, URG_MARKDOWN_RECEIPT_SCHEMAS)
+        self.assertIn(URG_GAP_DEFINITION_MARKDOWN_SCHEMA, URG_MARKDOWN_RECEIPT_SCHEMAS)
         self.assertEqual(set(URG_MARKDOWN_RECEIPT_SCHEMAS), set(SUPPORTED_URG_MARKDOWN_SCHEMAS))
 
     def test_all_five_prior_schemas_accept_valid_hold_receipts(self) -> None:
@@ -341,6 +343,59 @@ class UrgMarkdownReceiptTests(unittest.TestCase):
                     markdown_digest=_md_sha(leaked),
                 )
                 self.assertIn(expected_code, validate_urg_markdown_receipt(payload))
+
+    def test_gap_definition_markdown_receipt_unit_and_bundle_e2e(self) -> None:
+        md_text = "# URG Gap Definition\n\n- `id`: `urn:uritime:gap:sample-001`\n"
+        base = {
+            "schema": URG_GAP_DEFINITION_MARKDOWN_SCHEMA,
+            "valid": True,
+            "gap_id": "urn:uritime:gap:sample-001",
+            "gap_digest": "sha256:" + "5" * 64,
+            "markdown_digest": _md_sha(md_text),
+            "markdown": md_text,
+            "authority": False,
+            "auto_import": False,
+            "execution_allowed": False,
+            "acceptance_granted": False,
+            "production_gate": "HOLD",
+        }
+        self.assertEqual(validate_urg_markdown_receipt(base), [])
+        self.assertEqual(
+            validate_urg_markdown_receipt(dict(base, markdown="# Tampered\n")),
+            ["urg_markdown_digest_mismatch"],
+        )
+        for bad in (
+            {"gap_id": "not-a-urn"},
+            {"gap_id": None},
+            {"gap_digest": "bad"},
+            {"authority": True},
+            {"execution_allowed": True},
+            {"production_gate": "PASS"},
+        ):
+            self.assertEqual(
+                validate_urg_markdown_receipt(dict(base, **bad)),
+                ["urg_markdown_receipt_invalid"],
+            )
+        scope = "scope://wellmanifest/report/urg-10th-schema"
+        with tempfile.TemporaryDirectory() as tmp:
+            tp = Path(tmp)
+            raw = (json.dumps(base, sort_keys=True, indent=2) + "\n").encode("utf-8")
+            mf = build_return_bundle_manifest(
+                bundle_id="bundle-gd-ok",
+                scope=scope,
+                audience="client",
+                created="2026-12-29",
+                coverage={"state": "complete", "unit": "files", "expected": 1, "observed": 1, "unknown": 0},
+                publication_state="review_only",
+                artifacts=[{"path": "urg/gap.json", "sha256": hashlib.sha256(raw).hexdigest(), "bytes": len(raw)}],
+                limitations=(),
+                source_revision="c" * 40,
+                redaction_applied=True,
+            )
+            zp = write_return_bundle_zip(tp / "gd-ok.zip", manifest=mf, artifact_bytes={"urg/gap.json": raw})
+            res = validate_return_package(zp, expected_scope=scope, expected_audience="client")
+            self.assertEqual((res["status"], res["findings"]), ("PASS", []))
+            self.assertNotIn("source_status", res["checks"]["urg_v1alpha2"]["artifacts"][0])
 
 
 if __name__ == "__main__":
