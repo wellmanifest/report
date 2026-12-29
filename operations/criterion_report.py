@@ -3,17 +3,28 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 from collections import Counter
+from collections.abc import Mapping
 from datetime import datetime
+from typing import Any
 
 if __package__:
+    from .incremental_readback import _scan_payload
     from .return_bundle import canonical_sha256
 else:
+    from incremental_readback import _scan_payload
     from return_bundle import canonical_sha256
 
 GAPS = "wellmanifest.urg/criterion-evidence-gaps/v1alpha1"
 AUDIT = "wellmanifest.urg/criterion-evidence-file-audit/v1alpha1"
+CRITERION_REPORT_VALIDATION_MARKDOWN_SCHEMA = (
+    "wellmanifest.report/criterion-report-validation-markdown/v1"
+)
+_HYGIENE_CODES = frozenset(
+    {"host_path_leak", "secret_pattern_detected", "payment_card_pan_forbidden"}
+)
 SCHEMAS = frozenset({GAPS, AUDIT})
 _FLAGS = {"authority", "execution_allowed", "acceptance_granted", "auto_import"}
 _ENVELOPE = _FLAGS | {"schema", "valid", "report_digest", "production_gate"}
@@ -150,3 +161,88 @@ def validate_criterion_report(payload):
 def validate_criterion_report_dockuri(payload):
     """Expose the DockURI result object while keeping the validator's list API."""
     return {"findings": validate_criterion_report(payload)}
+
+
+def _md_cell(value: Any) -> str:
+    if value is None:
+        return "-"
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    text = str(value).replace("\r", " ").replace("\n", " ").replace("|", r"\|").strip()
+    return text if text else "-"
+
+
+def render_criterion_report_validation_markdown(
+    payload: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Validate a URG criterion report and render deterministic read-only Markdown.
+
+    If any secret, host-path, or Luhn-PAN hygiene finding is detected, metadata
+    fields are redacted to ``<redacted>`` so raw sensitive text is never emitted.
+    """
+    findings: list[str] = list(validate_criterion_report(payload))
+    sec_findings: list[str] = []
+    _scan_payload(payload, sec_findings)
+    for code in sec_findings:
+        if code not in findings:
+            findings.append(code)
+
+    has_hygiene = any(code in _HYGIENE_CODES for code in findings)
+    is_map = isinstance(payload, Mapping)
+    if has_hygiene or not is_map:
+        src_schema = "<redacted>" if has_hygiene else "-"
+        priority_scope = "<redacted>" if has_hygiene else "-"
+        as_of = "<redacted>" if has_hygiene else "-"
+        report_digest = "<redacted>" if has_hygiene else "-"
+    else:
+        src_schema = _md_cell(payload.get("schema"))
+        priority_scope = _md_cell(payload.get("priority_scope"))
+        as_of = _md_cell(payload.get("as_of"))
+        report_digest = _md_cell(payload.get("report_digest"))
+
+    valid = not findings
+    status = "PASS" if valid else "FAIL"
+    lines = [
+        "# Criterion Report Structural Validation",
+        "",
+        f"- `status`: `{status}` | `valid`: `{_md_cell(valid)}`",
+        f"- `schema`: `{src_schema}`",
+        f"- `priority_scope`: `{priority_scope}` | `as_of`: `{as_of}`",
+        f"- `report_digest`: `{report_digest}`",
+        "",
+        "## Findings",
+        "",
+    ]
+    if findings:
+        for code in findings:
+            lines.append(f"- `{_md_cell(code)}`")
+    else:
+        lines.append("_none_")
+
+    lines.extend(
+        [
+            "",
+            "## Authority Boundaries",
+            "",
+            "- `authority`: `advisory_only`",
+            "- `execution_allowed`: `false`",
+            "- `auto_import`: `false`",
+            "- `acceptance_granted`: `false`",
+            "- `production_gate`: `HOLD`",
+        ]
+    )
+    markdown = "\n".join(lines) + "\n"
+    markdown_digest = "sha256:" + hashlib.sha256(markdown.encode("utf-8")).hexdigest()
+    return {
+        "schema": CRITERION_REPORT_VALIDATION_MARKDOWN_SCHEMA,
+        "valid": valid,
+        "status": status,
+        "findings": findings,
+        "markdown_digest": markdown_digest,
+        "markdown": markdown,
+        "authority": "advisory_only",
+        "execution_allowed": False,
+        "auto_import": False,
+        "acceptance_granted": False,
+        "production_gate": "HOLD",
+    }

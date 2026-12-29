@@ -7,12 +7,24 @@ from pathlib import Path
 
 if __package__:
     from .test_return_package_validator import SCOPE, _json_bytes, _write_bundle
-    from .criterion_report import AUDIT, GAPS, validate_criterion_report
+    from .criterion_report import (
+        AUDIT,
+        CRITERION_REPORT_VALIDATION_MARKDOWN_SCHEMA,
+        GAPS,
+        render_criterion_report_validation_markdown,
+        validate_criterion_report,
+    )
     from .return_bundle import canonical_sha256
     from .return_package_validator import validate_return_package
 else:
     from test_return_package_validator import SCOPE, _json_bytes, _write_bundle
-    from criterion_report import AUDIT, GAPS, validate_criterion_report
+    from criterion_report import (
+        AUDIT,
+        CRITERION_REPORT_VALIDATION_MARKDOWN_SCHEMA,
+        GAPS,
+        render_criterion_report_validation_markdown,
+        validate_criterion_report,
+    )
     from return_bundle import canonical_sha256
     from return_package_validator import validate_return_package
 
@@ -135,6 +147,45 @@ class CriterionReportTests(unittest.TestCase):
                 doc = example(AUDIT, True)
                 doc["task_audits"][0][key] = value
                 self.assertTrue(validate_criterion_report(seal(doc)))
+
+    def test_validation_markdown_pass_fail_and_hygiene_redaction(self) -> None:
+        doc = example(AUDIT, True)
+        ok = render_criterion_report_validation_markdown(doc)
+        self.assertEqual(ok, render_criterion_report_validation_markdown(doc))
+        self.assertEqual(ok["schema"], CRITERION_REPORT_VALIDATION_MARKDOWN_SCHEMA)
+        self.assertTrue(ok["valid"])
+        self.assertEqual(ok["status"], "PASS")
+        self.assertEqual(ok["findings"], [])
+        self.assertIn("# Criterion Report Structural Validation", ok["markdown"])
+        self.assertIn("`production_gate`: `HOLD`", ok["markdown"])
+        self.assertEqual(ok["authority"], "advisory_only")
+        self.assertIs(ok["execution_allowed"], False)
+        self.assertIs(ok["auto_import"], False)
+        self.assertIs(ok["acceptance_granted"], False)
+        self.assertEqual(ok["production_gate"], "HOLD")
+
+        escaped = render_criterion_report_validation_markdown(
+            seal({**example(GAPS), "priority_scope": "scope|pipe\nbreak"})
+        )
+        self.assertIn(r"`scope\|pipe break`", escaped["markdown"])
+
+        bad = render_criterion_report_validation_markdown({**doc, "status": "FAIL"})
+        self.assertFalse(bad["valid"])
+        self.assertEqual(bad["status"], "FAIL")
+
+        for unsafe, code in (
+            ("/h" + "ome/alice/report", "host_path_leak"),
+            ("s" + "k-" + ("A" * 24), "secret_pattern_detected"),
+            ("4111" + (" 1111" * 3), "payment_card_pan_forbidden"),
+        ):
+            leak = render_criterion_report_validation_markdown(
+                seal({**example(GAPS), "priority_scope": unsafe})
+            )
+            self.assertFalse(leak["valid"])
+            self.assertEqual(leak["status"], "FAIL")
+            self.assertIn(code, leak["findings"])
+            self.assertNotIn(unsafe, leak["markdown"])
+            self.assertIn("<redacted>", leak["markdown"])
 
 
 if __name__ == "__main__":
