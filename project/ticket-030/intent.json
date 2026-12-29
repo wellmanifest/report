@@ -1,0 +1,77 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-030",
+  "summary": "Add Atlas r6.65 START/header consistency preflight module",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P0",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-030/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "operations/start_header_preflight.py",
+    "operations/test_start_header_preflight.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "67f3a6f4a250711e9c1025b4c23464ad099d14d4",
+    "targetBranch": "main",
+    "outcome": "Add standalone operations/start_header_preflight.py (wellmanifest.report/start-header-preflight/v1, < 220 lines) reusing incremental_readback helpers so incremental_readback.py stays under the 500-line module limit, plus unit tests in operations/test_start_header_preflight.py.",
+    "nonGoals": [
+      "Modifying operations/incremental_readback.py (490 lines).",
+      "Modifying operations/dockuri.json while foreign ticket-024 remains active."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 15,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Stdlib-only pure preflight module reusing incremental_readback._scan_payload() and emitting a closed advisory-only HOLD envelope.",
+      "components": [
+        {
+          "name": "start-header-preflight",
+          "paths": [
+            "operations/start_header_preflight.py",
+            "operations/test_start_header_preflight.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Expose operations/start_header_preflight.py:validate_start_header_consistency."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s operations -p 'test_*.py' -q",
+          "PYTHONDONTWRITEBYTECODE=1 ./project/governance-check.sh"
+        ],
+        "evidence": "project/ticket-030/README.md"
+      }
+    ]
+  }
+}
