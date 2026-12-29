@@ -1,0 +1,76 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-045",
+  "summary": "Atlas r6.67 wave 2: add fail-closed secret, host-path, and Luhn-PAN hygiene scan to standalone validate_urg_markdown_receipt",
+  "workstream": "integration",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P0",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-045/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "operations/urg_markdown_receipt.py",
+    "operations/test_urg_markdown_receipt.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "78c9984e56b22e476d9104be933cd7fdfb506110",
+    "targetBranch": "main",
+    "outcome": "Close the 4-way 9-schema URG Markdown receipt hygiene parity gap in wellmanifest/report by scanning standalone payloads for secret patterns, host paths, and Luhn-valid PANs fail-closed.",
+    "nonGoals": [
+      "Modifying operations/return_package_validator.py, operations/urg_markdown_receipts.py, or any foreign worktree.",
+      "Relaxing any HOLD or schema-local status invariant."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 15,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Keep operations/urg_markdown_receipt.py strictly under 500 lines using dynamically composed hygiene regexes matching report batch and VA parity.",
+      "components": [
+        {
+          "name": "urg-markdown-receipt-hygiene",
+          "paths": [
+            "operations/urg_markdown_receipt.py",
+            "operations/test_urg_markdown_receipt.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -B -m unittest discover -s operations -p 'test_*.py'",
+          "wellman check",
+          "./project/governance-check.sh"
+        ],
+        "evidence": "project/ticket-045/README.md"
+      }
+    ]
+  }
+}

@@ -326,6 +326,22 @@ class UrgMarkdownReceiptTests(unittest.TestCase):
             self.assertEqual(tamp["status"], "FAIL")
             self.assertIn("urg_markdown_digest_mismatch", tamp["findings"])
 
+    def test_hygiene_scan_rejects_secret_host_path_and_luhn_pan_even_with_valid_digest(self) -> None:
+        fake_secret = "s" + "k-" + ("A" * 24)
+        fake_path = "/h" + "ome/alice/secret.txt"
+        fake_pan = "4111" + (" 1111" * 3)
+        for label, leaked, expected_code in (
+            ("secret", fake_secret, "secret_pattern_detected"),
+            ("host_path", fake_path, "host_path_leak"),
+            ("pan", fake_pan, "payment_card_pan_forbidden"),
+        ):
+            with self.subTest(case=label):
+                payload = dict(
+                    _base_criterion_audit(status="PASS", md=leaked),
+                    markdown_digest=_md_sha(leaked),
+                )
+                self.assertIn(expected_code, validate_urg_markdown_receipt(payload))
+
 
 if __name__ == "__main__":
     unittest.main()
