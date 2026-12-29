@@ -3,7 +3,7 @@
 - **ID**: ticket-026
 - **Owner**: agent:antigravity
 - **Status**: IN_PROGRESS
-- **Workflow state**: VERIFY
+- **Workflow state**: EDIT
 - **Created**: 2026-12-29
 
 ## Goal and scope
