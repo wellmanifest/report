@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -13,10 +14,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from report_io import ContractError
+from report_io import MAX_BYTES, ContractError
 from return_bundle import (
     BUNDLE_MANIFEST_SCHEMA,
     BUNDLE_VERIFICATION_SCHEMA,
+    MAX_BUNDLE_UNCOMPRESSED_BYTES,
+    MAX_BUNDLE_ZIP_BYTES,
     build_return_bundle_manifest,
     canonical_sha256,
     verify_return_bundle_zip,
@@ -231,6 +234,93 @@ class ReturnBundleTests(unittest.TestCase):
             self.assertEqual(res["status"], "FAIL")
             self.assertIn("scope_mismatch", res["findings"])
             self.assertIn("audience_mismatch", res["findings"])
+
+    def test_multi_repo_bundle_exceeding_single_file_limit_passes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            data = {
+                f"repo-{idx}.bin": os.urandom(900_000)
+                for idx in range(3)
+            }
+            manifest = build_return_bundle_manifest(
+                bundle_id="multi-repo-001",
+                scope=SCOPE,
+                audience=AUDIENCE,
+                created="2026-12-29",
+                coverage={"state": "complete", "unit": "repos", "expected": 3, "observed": 3, "unknown": 0},
+                artifacts=[_artifact(p, b) for p, b in data.items()],
+                limitations=("synthetic incompressible multi-repo bundle",),
+            )
+            bundle_path = write_return_bundle_zip(
+                Path(tmp) / "multi.zip", manifest=manifest, artifact_bytes=data
+            )
+            self.assertGreater(bundle_path.stat().st_size, MAX_BYTES)
+            res = verify_return_bundle_zip(
+                bundle_path, expected_scope=SCOPE, expected_audience=AUDIENCE
+            )
+            self.assertEqual(res["status"], "PASS")
+            self.assertTrue(res["valid"])
+            self.assertEqual(res["artifact_count"], 3)
+
+    def test_zip_byte_and_uncompressed_budgets_fail_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            # Exceed compressed archive budget.
+            bundle_path, _, _ = _make_bundle(tmp_dir, "small.zip")
+            too_big = verify_return_bundle_zip(
+                bundle_path,
+                expected_scope=SCOPE,
+                expected_audience=AUDIENCE,
+                max_zip_bytes=bundle_path.stat().st_size - 1,
+            )
+            self.assertEqual(too_big["status"], "FAIL")
+            self.assertIn("zip_exceeds_byte_budget", too_big["findings"])
+            self.assertNotIn("symlink_or_io_error", too_big["findings"])
+
+            # Exceed uncompressed budget on compressible multi-artifact payload.
+            data = {
+                "a.txt": b"A" * 1_500_000,
+                "b.txt": b"B" * 1_500_000,
+            }
+            manifest = build_return_bundle_manifest(
+                bundle_id="bomb-guard-001",
+                scope=SCOPE,
+                audience=AUDIENCE,
+                created="2026-12-29",
+                coverage={"state": "complete", "unit": "files", "expected": 2, "observed": 2, "unknown": 0},
+                artifacts=[_artifact(p, b) for p, b in data.items()],
+            )
+            comp_path = write_return_bundle_zip(
+                tmp_dir / "compressible.zip", manifest=manifest, artifact_bytes=data
+            )
+            self.assertLess(comp_path.stat().st_size, 50_000)
+            over_uncomp = verify_return_bundle_zip(
+                comp_path,
+                expected_scope=SCOPE,
+                expected_audience=AUDIENCE,
+                max_uncompressed_bytes=1_000_000,
+            )
+            self.assertEqual(over_uncomp["status"], "FAIL")
+            self.assertIn("zip_uncompressed_budget_exceeded", over_uncomp["findings"])
+
+    def test_invalid_zip_budget_arguments_raise_value_error(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            bundle_path, _, _ = _make_bundle(Path(tmp), "valid.zip")
+            for bad in (True, False, 0, -1, MAX_BUNDLE_ZIP_BYTES + 1):
+                with self.subTest(max_zip_bytes=bad), self.assertRaises(ValueError):
+                    verify_return_bundle_zip(
+                        bundle_path,
+                        expected_scope=SCOPE,
+                        expected_audience=AUDIENCE,
+                        max_zip_bytes=bad,
+                    )
+            for bad in (True, False, 0, -1, MAX_BUNDLE_UNCOMPRESSED_BYTES + 1):
+                with self.subTest(max_uncompressed_bytes=bad), self.assertRaises(ValueError):
+                    verify_return_bundle_zip(
+                        bundle_path,
+                        expected_scope=SCOPE,
+                        expected_audience=AUDIENCE,
+                        max_uncompressed_bytes=bad,
+                    )
 
 
 if __name__ == "__main__":

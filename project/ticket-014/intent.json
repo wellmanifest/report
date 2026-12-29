@@ -1,0 +1,90 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-014",
+  "summary": "Support bounded multi-repo ZIP budgets in return bundle verifier",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-014/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "operations/return_bundle.py",
+    "operations/test_return_bundle.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "c502206ae7710291cd57c7586627d1613c424f8e",
+    "targetBranch": "main",
+    "outcome": "Allow verify_return_bundle_zip to verify multi-repo return bundles larger than 2 MiB using bounded MAX_BUNDLE_ZIP_BYTES (32 MiB) and MAX_BUNDLE_UNCOMPRESSED_BYTES (64 MiB) budgets while keeping report_io.MAX_BYTES (2 MiB) for manifest.json and individual artifacts.",
+    "nonGoals": [
+      "Modifying operations/report_io.py, operations/conformance.py, manifest v1/v2 schemas, or VERSION.",
+      "Granting execution, auto-import, acceptance, or publication authority."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 25,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Add MAX_BUNDLE_ZIP_BYTES and MAX_BUNDLE_UNCOMPRESSED_BYTES constants, validate optional keyword-only budget parameters, check compressed and uncompressed byte limits before decoding members, and track cumulative extracted bytes in operations/return_bundle.py without changing report_io.MAX_BYTES.",
+      "components": [
+        {
+          "name": "return-bundle",
+          "paths": [
+            "operations/return_bundle.py",
+            "operations/test_return_bundle.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Export MAX_BUNDLE_ZIP_BYTES and MAX_BUNDLE_UNCOMPRESSED_BYTES and add optional keyword-only max_zip_bytes and max_uncompressed_bytes parameters to verify_return_bundle_zip."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the ticket commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -B -m unittest discover -s operations -p 'test_return_bundle.py' -v"
+        ],
+        "evidence": "operations/test_return_bundle.py"
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "python3 -B -m unittest discover -s operations -p 'test_return_bundle.py' -v"
+        ],
+        "evidence": "operations/return_bundle.py"
+      },
+      {
+        "criterion": "AC-03",
+        "commands": [
+          "pytest -p no:cacheprovider -q"
+        ],
+        "evidence": "operations/test_return_bundle.py"
+      }
+    ]
+  }
+}

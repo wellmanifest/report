@@ -40,6 +40,8 @@ BUNDLE_VERIFICATION_SCHEMA = "wellmanifest.report/return-bundle-verification/v1"
 ALLOWED_PUBLICATION_STATES = frozenset({"draft", "review_only", "hold"})
 ALLOWED_COVERAGE_STATES = frozenset({"complete", "partial", "unknown"})
 MANIFEST_FILE = "manifest.json"
+MAX_BUNDLE_ZIP_BYTES = 32 * 1024 * 1024
+MAX_BUNDLE_UNCOMPRESSED_BYTES = 64 * 1024 * 1024
 
 _DIGEST_RE = re.compile(r"^[0-9a-f]{64}$")
 _REV_RE = re.compile(r"^[0-9a-f]{40}$")
@@ -242,13 +244,32 @@ def _verify_result(
     }
 
 
+def _validate_zip_budgets(max_zip_bytes: int, max_uncompressed_bytes: int) -> None:
+    if type(max_zip_bytes) is not int or not (1 <= max_zip_bytes <= MAX_BUNDLE_ZIP_BYTES):
+        raise ValueError(f"max_zip_bytes must be an int in 1..{MAX_BUNDLE_ZIP_BYTES}")
+    if (
+        type(max_uncompressed_bytes) is not int
+        or not (1 <= max_uncompressed_bytes <= MAX_BUNDLE_UNCOMPRESSED_BYTES)
+    ):
+        raise ValueError(
+            f"max_uncompressed_bytes must be an int in 1..{MAX_BUNDLE_UNCOMPRESSED_BYTES}"
+        )
+
+
 def _inspect_zip_manifest(
     zip_path: str | Path,
+    *,
+    max_zip_bytes: int = MAX_BUNDLE_ZIP_BYTES,
+    max_uncompressed_bytes: int = MAX_BUNDLE_UNCOMPRESSED_BYTES,
 ) -> tuple[zipfile.ZipFile | None, dict[str, Any] | None, list[str], list[str]]:
     findings: list[str] = []
     try:
-        raw_bytes = read_regular_file(zip_path, max_bytes=MAX_BYTES)
-    except (ContractError, OSError):
+        raw_bytes = read_regular_file(zip_path, max_bytes=max_zip_bytes)
+    except ContractError as exc:
+        if "byte budget" in str(exc):
+            return None, None, [], ["zip_exceeds_byte_budget"]
+        return None, None, [], ["symlink_or_io_error"]
+    except OSError:
         return None, None, [], ["symlink_or_io_error"]
     try:
         zf = zipfile.ZipFile(io.BytesIO(raw_bytes), "r")
@@ -257,14 +278,24 @@ def _inspect_zip_manifest(
     if zf.testzip() is not None:
         return zf, None, [], ["corrupt_zip"]
 
-    names = zf.namelist()
+    infos = zf.infolist()
+    names = [info.filename for info in infos]
     seen: set[str] = set()
-    for name in names:
+    total_uncompressed = 0
+    budget_exceeded = False
+    for info in infos:
+        name = info.filename
         if name in seen:
             findings.append("duplicate_zip_member")
         seen.add(name)
         if not safe_path(name):
             findings.append("unsafe_zip_path")
+        total_uncompressed += info.file_size
+        if info.file_size > MAX_BYTES or total_uncompressed > max_uncompressed_bytes:
+            budget_exceeded = True
+    if budget_exceeded:
+        findings.append("zip_uncompressed_budget_exceeded")
+        return zf, None, names, findings
     if MANIFEST_FILE not in seen:
         return zf, None, names, [*findings, "missing_manifest"]
     try:
@@ -282,12 +313,19 @@ def verify_return_bundle_zip(
     expected_scope: str,
     expected_audience: str,
     require_complete_coverage: bool = True,
+    max_zip_bytes: int = MAX_BUNDLE_ZIP_BYTES,
+    max_uncompressed_bytes: int = MAX_BUNDLE_UNCOMPRESSED_BYTES,
 ) -> dict[str, Any]:
     """Verify return bundle ZIP safety, manifest digest, artifacts, and coverage."""
     if type(require_complete_coverage) is not bool:
         raise TypeError("require_complete_coverage must be a bool")
+    _validate_zip_budgets(max_zip_bytes, max_uncompressed_bytes)
 
-    zf, manifest, names, findings = _inspect_zip_manifest(zip_path)
+    zf, manifest, names, findings = _inspect_zip_manifest(
+        zip_path,
+        max_zip_bytes=max_zip_bytes,
+        max_uncompressed_bytes=max_uncompressed_bytes,
+    )
     try:
         if manifest is None:
             return _verify_result(
@@ -338,11 +376,16 @@ def verify_return_bundle_zip(
         if name_set - ({MANIFEST_FILE} | set(declared)):
             findings.append("undeclared_zip_member")
         if zf is not None:
+            extracted_bytes = 0
             for path, entry in declared.items():
                 if path not in name_set:
                     findings.append("missing_artifact")
                     continue
                 data = zf.read(path)
+                extracted_bytes += len(data)
+                if extracted_bytes > max_uncompressed_bytes:
+                    findings.append("zip_uncompressed_budget_exceeded")
+                    break
                 if len(data) != entry["bytes"]:
                     findings.append("artifact_size_mismatch")
                 if hashlib.sha256(data).hexdigest() != entry["sha256"]:
