@@ -37,34 +37,28 @@
     "estimatedMinutes": 20,
     "budgets": {
       "maxImplementationFiles": 5,
-      "maxAffectedComponents": 2,
-      "maxPublicInterfaceChanges": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
       "maxRuntimeDependencies": 0
     },
     "architecture": {
       "status": "accepted",
-      "decision": "Validate status-less gap-definition-markdown/v1alpha1 via strict urn:uritime:gap:* gap_id and prefixed gap_digest in both standalone and return-package validators; export extract_urg_markdown_source_status so return_package_validator.py stays <= 486 lines (< 500).",
+      "decision": "Validate status-less gap-definition-markdown/v1alpha1 via strict urn:uritime:gap:* gap_id and prefixed gap_digest in both standalone and return-package validators; export extract_urg_markdown_source_status so return_package_validator.py stays <= 489 lines (< 500).",
       "components": [
         {
           "name": "urg-markdown-receipt-validation",
           "paths": [
             "operations/urg_markdown_receipts.py",
             "operations/urg_markdown_receipt.py",
+            "operations/return_package_validator.py",
             "operations/test_urg_markdown_receipts.py",
             "operations/test_urg_markdown_receipt.py"
-          ]
-        },
-        {
-          "name": "return-package-validator",
-          "paths": [
-            "operations/return_package_validator.py"
           ]
         }
       ],
       "responsibilityChanges": false,
       "interfaceChanges": [
-        "Export URG_GAP_DEFINITION_MARKDOWN_SCHEMA and extract_urg_markdown_source_status from operations/urg_markdown_receipt.py.",
-        "Support gap-definition-markdown/v1alpha1 in SUPPORTED_URG_MARKDOWN_SCHEMAS."
+        "Support wellmanifest.urg/gap-definition-markdown/v1alpha1 across URG Markdown receipt validators."
       ],
       "dataChanges": [],
       "ui": {
