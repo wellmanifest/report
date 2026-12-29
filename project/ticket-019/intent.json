@@ -1,0 +1,84 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-019",
+  "summary": "Validate URG criterion gap and file audit reports in return bundles",
+  "workstream": "integration",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-019/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "operations/criterion_report.py",
+    "operations/return_package_validator.py",
+    "operations/test_criterion_report.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "de248b984c34f7ca82bc75864177af0a42cd4fba",
+    "targetBranch": "main",
+    "outcome": "Validate native URG criterion gap and file audit artifacts without granting acceptance or reading referenced files.",
+    "nonGoals": [
+      "Changing URG producers or existing gap and assessment schemas",
+      "Import, production activation or independent approval"
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 25,
+    "budgets": {
+      "maxImplementationFiles": 3,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Dispatch two exact schema versions to a pure structural validator using the existing canonical digest. Fail closed on conflicting or invalid reports. Preserve incomplete coverage.",
+      "components": [
+        {
+          "name": "return-package",
+          "paths": [
+            "operations/criterion_report.py",
+            "operations/return_package_validator.py",
+            "operations/test_criterion_report.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert this ticket commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python -m unittest discover -s operations -p test_criterion_report.py"
+        ],
+        "evidence": "operations/test_criterion_report.py"
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "python -m unittest discover -s operations",
+          "./project/governance-check.sh"
+        ],
+        "evidence": "operations/test_criterion_report.py"
+      }
+    ]
+  }
+}
