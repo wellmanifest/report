@@ -1,0 +1,90 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-015",
+  "summary": "Add read-only DockURI operations manifest for Report v2 and return bundles",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P2",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-015/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "operations/dockuri.json",
+    "operations/test_dockuri_manifest.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "722e4f31e0f2d81b518661e523386597c9c514c7",
+    "targetBranch": "main",
+    "outcome": "Declare closed read-only DockURI catalog manifest operations/dockuri.json binding 3 existing Report v2 and return bundle callables without granting execution or import authority.",
+    "nonGoals": [
+      "Modifying existing operations/ modules, schemas, or VERSION.",
+      "Granting execution, auto-import, approval, or publication authority."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 20,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Add operations/dockuri.json (wellmanifest.dockuri/manifest/v1, catalog_only_no_execution_grant, grants_execution_authority=false) and operations/test_dockuri_manifest.py verifying strict JSON, secret-freedom, closed schemas, bounded ZIP budgets, and live callable runtimeRefs.",
+      "components": [
+        {
+          "name": "dockuri-manifest",
+          "paths": [
+            "operations/dockuri.json",
+            "operations/test_dockuri_manifest.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Add read-only operations/dockuri.json catalog declaring proc://wellmanifest-report/.../v1 URIs."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the ticket commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "pytest -q operations/test_dockuri_manifest.py"
+        ],
+        "evidence": "operations/dockuri.json"
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "pytest -q operations/test_dockuri_manifest.py"
+        ],
+        "evidence": "operations/test_dockuri_manifest.py"
+      },
+      {
+        "criterion": "AC-03",
+        "commands": [
+          "pytest -q operations/test_dockuri_manifest.py operations/test_return_bundle.py operations/test_report_v2.py"
+        ],
+        "evidence": "operations/test_dockuri_manifest.py"
+      }
+    ]
+  }
+}
