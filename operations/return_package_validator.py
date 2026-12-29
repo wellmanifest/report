@@ -12,6 +12,7 @@ Never mutates repository state and never grants execution, import, or acceptance
 
 from __future__ import annotations
 
+import hashlib
 import io
 import re
 import zipfile
@@ -54,6 +55,10 @@ REPORT_SCHEMAS = frozenset({
 })
 URG_GAP_SCHEMA = "wellmanifest.urg/gap/v1alpha2"
 URG_ASSESSMENT_SCHEMA = "wellmanifest.urg/assessment/v1alpha1"
+URG_TEXT_GAP_MARKDOWN_SCHEMA = "wellmanifest.urg/text-gap-source-resolution-markdown/v1alpha1"
+URG_EXT_INDEX_MARKDOWN_SCHEMA = "wellmanifest.urg/external-source-index-verification-markdown/v1alpha1"
+URG_MARKDOWN_RECEIPT_SCHEMAS = frozenset({URG_TEXT_GAP_MARKDOWN_SCHEMA, URG_EXT_INDEX_MARKDOWN_SCHEMA})
+URG_MARKDOWN_ALLOWED_STATUSES = frozenset({"PASS", "HOLD", "UNKNOWN", "QUALIFIED"})
 URG_STATES = frozenset({"unknown", "access_denied", "partial", "resolved", "contradicted"})
 URG_IGNORED_REASONS = frozenset({
     "source_not_accepted", "scope_mismatch", "target_mismatch", "property_mismatch",
@@ -282,6 +287,37 @@ def _validate_urg_assessment(payload: Mapping[str, Any]) -> list[str]:
     return []
 
 
+def _validate_urg_markdown_receipt(payload: Mapping[str, Any]) -> list[str]:
+    schema, status = payload.get("schema"), payload.get("status")
+    if status == "FAIL" and schema in URG_MARKDOWN_RECEIPT_SCHEMAS and payload.get("valid") is True:
+        return ["urg_markdown_receipt_failed"]
+    rep, md_sha = payload.get("report_digest"), payload.get("markdown_digest")
+    if (schema not in URG_MARKDOWN_RECEIPT_SCHEMAS or payload.get("valid") is not True
+            or not isinstance(status, str) or status not in URG_MARKDOWN_ALLOWED_STATUSES
+            or not isinstance(rep, str) or not _URG_SHA256_RE.fullmatch(rep)
+            or not isinstance(md_sha, str) or not _URG_SHA256_RE.fullmatch(md_sha)
+            or payload.get("authority") != "advisory_only" or payload.get("production_gate") != "HOLD"
+            or any(payload.get(k) is not False for k in ("grants_execution_authority", "auto_import", "acceptance_granted"))
+            or ("execution_allowed" in payload and payload["execution_allowed"] is not False)
+            or ("bytes" in payload and (type(payload["bytes"]) is not int or payload["bytes"] < 0))
+            or ("deterministic" in payload and payload["deterministic"] is not True)):
+        return ["urg_markdown_receipt_invalid"]
+    if schema == URG_TEXT_GAP_MARKDOWN_SCHEMA and (
+            payload.get("auto_reopen_done_cards") is not False or payload.get("blanket_import_allowed") is not False
+            or type(payload.get("promotes_criteria")) is not int or payload.get("promotes_criteria") != 0):
+        return ["urg_markdown_receipt_invalid"]
+    if schema == URG_EXT_INDEX_MARKDOWN_SCHEMA and (
+            payload.get("self_authenticating_accepted") is not False or payload.get("task_level_promotion_allowed") is not False):
+        return ["urg_markdown_receipt_invalid"]
+    if "markdown" in payload:
+        md = payload["markdown"]
+        if not isinstance(md, str):
+            return ["urg_markdown_receipt_invalid"]
+        if "sha256:" + hashlib.sha256(md.encode("utf-8")).hexdigest() != md_sha:
+            return ["urg_markdown_digest_mismatch"]
+    return []
+
+
 def _build_result(
     *,
     status: str,
@@ -426,10 +462,12 @@ def validate_return_package(
                     codes = _validate_urg_assessment(payload)
                 elif schema in criterion_report.SCHEMAS:
                     codes = criterion_report.validate_criterion_report(payload)
+                elif schema in URG_MARKDOWN_RECEIPT_SCHEMAS:
+                    codes = _validate_urg_markdown_receipt(payload)
                 else:
                     codes = ["urg_unsupported_schema"]
                 artifact = {"path": rel_path, "schema": schema, "codes": codes}
-                if schema in criterion_report.SCHEMAS and not codes:
+                if (schema in criterion_report.SCHEMAS or schema in URG_MARKDOWN_RECEIPT_SCHEMAS) and not codes:
                     artifact["source_status"] = payload["status"]
                 urg_artifacts.append(artifact)
                 urg_findings.extend(codes)
@@ -454,10 +492,6 @@ def validate_return_package(
     hard = [item for item in all_findings if item != "incomplete_coverage"]
     status = "FAIL" if hard else ("UNKNOWN" if all_findings else "PASS")
     return _build_result(
-        status=status,
-        bundle_id=bundle_result["bundle_id"],
-        scope=expected_scope,
-        audience=expected_audience,
-        checks=checks,
-        findings=all_findings,
+        status=status, bundle_id=bundle_result["bundle_id"], scope=expected_scope,
+        audience=expected_audience, checks=checks, findings=all_findings,
     )
