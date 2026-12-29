@@ -14,8 +14,10 @@ if str(OPS_DIR) not in sys.path:
 
 from urg_markdown_receipts import (
     SUPPORTED_URG_MARKDOWN_SCHEMAS,
+    URG_MARKDOWN_RECEIPT_BATCH_SCHEMA,
     URG_MARKDOWN_RECEIPT_VALIDATION_SCHEMA,
     validate_urg_markdown_receipt,
+    validate_urg_markdown_receipt_batch,
 )
 
 SHA_A = "sha256:" + ("a" * 64)
@@ -86,6 +88,56 @@ class UrgMarkdownReceiptsTests(unittest.TestCase):
             res = validate_urg_markdown_receipt(rec)
             self.assertFalse(res["valid"])
             self.assertIn(code, res["findings"])
+
+    def test_batch_validation_full_coverage_and_determinism(self) -> None:
+        all_receipts = [_sample_receipt(s) for s in sorted(SUPPORTED_URG_MARKDOWN_SCHEMAS)]
+        res1 = validate_urg_markdown_receipt_batch(all_receipts, require_all_supported=True)
+        res2 = validate_urg_markdown_receipt_batch(all_receipts, require_all_supported=True)
+        self.assertEqual(res1, res2)
+        self.assertEqual(res1["schema"], URG_MARKDOWN_RECEIPT_BATCH_SCHEMA)
+        self.assertTrue(res1["valid"])
+        self.assertEqual(res1["status"], "PASS")
+        self.assertEqual(res1["total"], 7)
+        self.assertEqual(res1["passed"], 7)
+        self.assertEqual(res1["failed"], 0)
+        self.assertEqual(res1["missing_schemas"], [])
+        self.assertEqual(res1["authority"], "advisory_only")
+        self.assertIs(res1["execution_allowed"], False)
+        self.assertIs(res1["auto_import"], False)
+        self.assertIs(res1["acceptance_granted"], False)
+        self.assertEqual(res1["production_gate"], "HOLD")
+        self.assertIn("# URG Markdown Receipts Batch Validation", res1["markdown"])
+        self.assertTrue(res1["markdown_digest"].startswith("sha256:"))
+
+        no_md = validate_urg_markdown_receipt_batch(all_receipts, include_markdown=False)
+        self.assertNotIn("markdown", no_md)
+
+    def test_batch_validation_fail_closed_cases(self) -> None:
+        schemas = sorted(SUPPORTED_URG_MARKDOWN_SCHEMAS)
+        partial = [_sample_receipt(schemas[0])]
+        missing = validate_urg_markdown_receipt_batch(partial, require_all_supported=True)
+        self.assertFalse(missing["valid"])
+        self.assertIn("missing_supported_urg_schemas", missing["findings"])
+        self.assertEqual(len(missing["missing_schemas"]), 6)
+
+        dup = validate_urg_markdown_receipt_batch([_sample_receipt(schemas[0]), _sample_receipt(schemas[0])])
+        self.assertFalse(dup["valid"])
+        self.assertIn("duplicate_receipt_schema", dup["findings"])
+
+        tampered = _sample_receipt(schemas[0])
+        tampered["markdown"] = "# Tampered\n"
+        bad_item = validate_urg_markdown_receipt_batch([tampered])
+        self.assertFalse(bad_item["valid"])
+        self.assertEqual(bad_item["failed"], 1)
+
+        empty = validate_urg_markdown_receipt_batch([])
+        self.assertFalse(empty["valid"])
+        self.assertIn("invalid_receipt_batch", empty["findings"])
+
+        bad_sec = _sample_receipt(schemas[0], markdown="# Doc\n" + "/h" + "ome/alice/urg\n")
+        sec_res = validate_urg_markdown_receipt_batch([bad_sec])
+        self.assertFalse(sec_res["valid"])
+        self.assertEqual(sec_res["failed"], 1)
 
 
 if __name__ == "__main__":

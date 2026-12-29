@@ -1,0 +1,76 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-036",
+  "summary": "Add batch validator and Markdown summary for 7/7 URG Markdown receipts",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-036/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "operations/urg_markdown_receipts.py",
+    "operations/test_urg_markdown_receipts.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "d0440c926f830680b8da90d39cac335a899ab65e",
+    "targetBranch": "main",
+    "outcome": "Add validate_urg_markdown_receipt_batch() to operations/urg_markdown_receipts.py (317 lines, strictly < 500) supporting optional full 7/7 coverage checks, duplicate-schema detection, and deterministic Markdown summary rendering, plus unit tests in operations/test_urg_markdown_receipts.py.",
+    "nonGoals": [
+      "Modifying operations/dockuri.json or foreign worktree ticket-024."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 15,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Compose existing validate_urg_markdown_receipt() inside standalone operations/urg_markdown_receipts.py staying well under the 500-line module limit.",
+      "components": [
+        {
+          "name": "urg-markdown-receipt-batch",
+          "paths": [
+            "operations/urg_markdown_receipts.py",
+            "operations/test_urg_markdown_receipts.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Add validate_urg_markdown_receipt_batch() to operations/urg_markdown_receipts.py."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s operations -p 'test_*.py' -q",
+          "PYTHONDONTWRITEBYTECODE=1 ./project/governance-check.sh"
+        ],
+        "evidence": "project/ticket-036/README.md"
+      }
+    ]
+  }
+}

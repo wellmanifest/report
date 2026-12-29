@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 try:
@@ -29,6 +29,9 @@ except ImportError:  # pragma: no cover - direct operations sys.path import
 
 URG_MARKDOWN_RECEIPT_VALIDATION_SCHEMA = (
     "wellmanifest.report/urg-markdown-receipt-validation/v1"
+)
+URG_MARKDOWN_RECEIPT_BATCH_SCHEMA = (
+    "wellmanifest.report/urg-markdown-receipt-batch/v1"
 )
 _SHA256_PREFIXED_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 
@@ -192,3 +195,123 @@ def validate_urg_markdown_receipt(receipt: Mapping[str, Any]) -> dict[str, Any]:
         "acceptance_granted": False,
         "production_gate": "HOLD",
     }
+
+
+def _md_cell(value: Any) -> str:
+    if value is None:
+        return "-"
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (list, tuple)):
+        text = ", ".join(_md_cell(item) for item in value)
+        return text if text else "-"
+    text = str(value).replace("\r", " ").replace("\n", " ").replace("|", r"\|").strip()
+    return text if text else "-"
+
+
+def validate_urg_markdown_receipt_batch(
+    receipts: Sequence[Mapping[str, Any]],
+    *,
+    require_all_supported: bool = False,
+    include_markdown: bool = True,
+) -> dict[str, Any]:
+    """Validate a batch of URG Markdown receipts with optional full 7/7 coverage."""
+    findings: list[str] = []
+    results: list[dict[str, Any]] = []
+    seen_schemas: set[str] = set()
+    passed = 0
+    failed = 0
+
+    if isinstance(receipts, (str, bytes)) or not isinstance(receipts, (list, tuple)) or not receipts:
+        _add_finding(findings, "invalid_receipt_batch")
+    else:
+        for item in receipts:
+            res = validate_urg_markdown_receipt(item)
+            results.append(res)
+            if res["valid"]:
+                passed += 1
+            else:
+                failed += 1
+            rec_schema = res["receipt_schema"]
+            if rec_schema:
+                if rec_schema in seen_schemas:
+                    _add_finding(findings, "duplicate_receipt_schema")
+                seen_schemas.add(rec_schema)
+
+    missing_schemas = sorted(set(SUPPORTED_URG_MARKDOWN_SCHEMAS) - seen_schemas)
+    if require_all_supported and missing_schemas:
+        _add_finding(findings, "missing_supported_urg_schemas")
+
+    valid = not findings and failed == 0
+    status = "PASS" if valid else "FAIL"
+    body: dict[str, Any] = {
+        "schema": URG_MARKDOWN_RECEIPT_BATCH_SCHEMA,
+        "valid": valid,
+        "status": status,
+        "total": len(results),
+        "passed": passed,
+        "failed": failed,
+        "missing_schemas": missing_schemas,
+        "findings": findings,
+        "results": results,
+    }
+    output: dict[str, Any] = {
+        **body,
+        "report_digest": _canonical_sha256_hex(body),
+        "authority": "advisory_only",
+        "execution_allowed": False,
+        "auto_import": False,
+        "acceptance_granted": False,
+        "production_gate": "HOLD",
+    }
+    if include_markdown:
+        lines = [
+            "# URG Markdown Receipts Batch Validation",
+            "",
+            f"- `report_digest`: `{output['report_digest']}`",
+            f"- `status`: `{status}` | `valid`: `{_md_cell(valid)}`",
+            f"- `total`: `{len(results)}` | `passed`: `{passed}` | `failed`: `{failed}`",
+            "",
+            "## Receipts",
+            "",
+        ]
+        if results:
+            lines.extend(
+                [
+                    "| Schema | Status | MD Verified | Findings |",
+                    "| --- | --- | --- | --- |",
+                ]
+            )
+            for row in results:
+                lines.append(
+                    f"| `{_md_cell(row['receipt_schema'] or '-')}`"
+                    f" | `{_md_cell(row['status'])}`"
+                    f" | `{_md_cell(row['markdown_verified'])}`"
+                    f" | {_md_cell(row['findings'])} |"
+                )
+        else:
+            lines.append("_none_")
+
+        lines.extend(["", "## Missing Schemas", ""])
+        if missing_schemas:
+            for item in missing_schemas:
+                lines.append(f"- `{_md_cell(item)}`")
+        else:
+            lines.append("_none_")
+
+        lines.extend(
+            [
+                "",
+                "## Authority Boundaries",
+                "",
+                "- `authority`: `advisory_only`",
+                "- `execution_allowed`: `false`",
+                "- `auto_import`: `false`",
+                "- `acceptance_granted`: `false`",
+                "- `production_gate`: `HOLD`",
+            ]
+        )
+        markdown = "\n".join(lines) + "\n"
+        output["markdown"] = markdown
+        output["markdown_digest"] = "sha256:" + hashlib.sha256(markdown.encode("utf-8")).hexdigest()
+    return output
