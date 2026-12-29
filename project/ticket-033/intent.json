@@ -1,0 +1,76 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-033",
+  "summary": "Add deterministic Markdown renderer for START header consistency preflight",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P0",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-033/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "operations/start_header_preflight.py",
+    "operations/test_start_header_preflight.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "0dad722ce1b20bb4889b2b4ca12d09d028c49d7c",
+    "targetBranch": "main",
+    "outcome": "Add render_start_header_preflight_markdown() in operations/start_header_preflight.py (staying strictly under 500 lines) with schema, HOLD, digest, and security hygiene validation plus single-pass escaping, and unit tests.",
+    "nonGoals": [
+      "Modifying validate_start_header_consistency() or operations/dockuri.json."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 15,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Stdlib-only pure Markdown renderer reusing incremental_readback helpers and enforcing canonical digest + HOLD invariants.",
+      "components": [
+        {
+          "name": "start-header-preflight-markdown",
+          "paths": [
+            "operations/start_header_preflight.py",
+            "operations/test_start_header_preflight.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Expose operations/start_header_preflight.py:render_start_header_preflight_markdown."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s operations -p 'test_*.py' -q",
+          "PYTHONDONTWRITEBYTECODE=1 ./project/governance-check.sh"
+        ],
+        "evidence": "project/ticket-033/README.md"
+      }
+    ]
+  }
+}
