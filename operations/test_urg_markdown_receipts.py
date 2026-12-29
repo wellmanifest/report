@@ -12,6 +12,10 @@ OPS_DIR = Path(__file__).resolve().parent
 if str(OPS_DIR) not in sys.path:
     sys.path.insert(0, str(OPS_DIR))
 
+from urg_markdown_receipt import (
+    URG_MARKDOWN_ALLOWED_STATUSES_BY_SCHEMA,
+    validate_urg_markdown_receipt as validate_return_urg_markdown_receipt,
+)
 from urg_markdown_receipts import (
     SUPPORTED_URG_MARKDOWN_SCHEMAS,
     URG_MARKDOWN_RECEIPT_BATCH_SCHEMA,
@@ -19,6 +23,9 @@ from urg_markdown_receipts import (
     validate_urg_markdown_receipt,
     validate_urg_markdown_receipt_batch,
 )
+from return_package_validator import validate_return_package
+from test_return_package_validator import SCOPE, _json_bytes, _write_bundle
+import tempfile
 
 SHA_A = "sha256:" + ("a" * 64)
 
@@ -139,6 +146,143 @@ class UrgMarkdownReceiptsTests(unittest.TestCase):
         sec_res = validate_urg_markdown_receipt_batch([bad_sec])
         self.assertFalse(sec_res["valid"])
         self.assertEqual(sec_res["failed"], 1)
+
+
+class TestSchemaLocalStatusParity(unittest.TestCase):
+    """Verify exact schema-local status parity across single, batch, and return validators."""
+
+    def _make_receipt(self, schema: str, status: str) -> dict:
+        spec = SUPPORTED_URG_MARKDOWN_SCHEMAS[schema]
+        md = f"# {schema}\n\n- status: `{status}`\n"
+        md_sha = "sha256:" + hashlib.sha256(md.encode("utf-8")).hexdigest()
+        status_key = spec.get("status_key", "status")
+        return {
+            "schema": schema,
+            "valid": True,
+            status_key: status,
+            spec["digest_key"]: SHA_A,
+            "markdown_digest": md_sha,
+            "markdown": md,
+            **spec["constants"],
+        }
+
+    def test_positive_schema_local_statuses_parity(self) -> None:
+        positive_cases = [
+            ("wellmanifest.urg/text-gap-source-resolution-markdown/v1alpha1", "RESOLVED_ADVISORY"),
+            ("wellmanifest.urg/text-gap-source-resolution-markdown/v1alpha1", "HOLD"),
+            ("wellmanifest.urg/external-source-index-verification-markdown/v1alpha1", "VERIFIED"),
+            ("wellmanifest.urg/external-source-index-verification-markdown/v1alpha1", "HOLD"),
+            ("wellmanifest.urg/evidence-join-qualification-markdown/v1alpha1", "QUALIFIED"),
+            ("wellmanifest.urg/evidence-join-qualification-markdown/v1alpha1", "HOLD"),
+            ("wellmanifest.urg/planfile-gap-priority-markdown/v1alpha1", "READY_FOR_PROPOSAL"),
+            ("wellmanifest.urg/planfile-gap-priority-markdown/v1alpha1", "HOLD"),
+            ("wellmanifest.urg/evidence-gaps-readback-markdown/v1alpha1", "PASS"),
+            ("wellmanifest.urg/evidence-gaps-readback-markdown/v1alpha1", "UNKNOWN"),
+            ("wellmanifest.urg/criterion-evidence-file-audit-markdown/v1alpha1", "PASS"),
+            ("wellmanifest.urg/criterion-evidence-file-audit-markdown/v1alpha1", "UNKNOWN"),
+            ("wellmanifest.urg/criterion-evidence-gaps-markdown/v1alpha1", "PASS"),
+            ("wellmanifest.urg/criterion-evidence-gaps-markdown/v1alpha1", "UNKNOWN"),
+            ("wellmanifest.urg/lifecycle-summary-markdown/v1alpha1", "opened"),
+            ("wellmanifest.urg/lifecycle-summary-markdown/v1alpha1", "resolved"),
+            ("wellmanifest.urg/lifecycle-summary-markdown/v1alpha1", "reopened"),
+            ("wellmanifest.urg/assessment-markdown/v1alpha1", "unknown"),
+            ("wellmanifest.urg/assessment-markdown/v1alpha1", "access_denied"),
+            ("wellmanifest.urg/assessment-markdown/v1alpha1", "partial"),
+            ("wellmanifest.urg/assessment-markdown/v1alpha1", "resolved"),
+            ("wellmanifest.urg/assessment-markdown/v1alpha1", "contradicted"),
+        ]
+        self.assertEqual(
+            set(URG_MARKDOWN_ALLOWED_STATUSES_BY_SCHEMA),
+            set(SUPPORTED_URG_MARKDOWN_SCHEMAS),
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            tp = Path(tmp)
+            for idx, (schema, status) in enumerate(positive_cases):
+                with self.subTest(schema=schema, status=status):
+                    rec = self._make_receipt(schema, status)
+                    self.assertTrue(validate_urg_markdown_receipt(rec)["valid"])
+                    self.assertTrue(validate_urg_markdown_receipt_batch([rec])["valid"])
+                    self.assertEqual(validate_return_urg_markdown_receipt(rec), [])
+                    zpath = _write_bundle(
+                        tp,
+                        {f"urg/ok-{idx}.json": _json_bytes(rec)},
+                        name=f"ok-{idx}.zip",
+                    )
+                    res = validate_return_package(
+                        zpath, expected_scope=SCOPE, expected_audience="client"
+                    )
+                    self.assertEqual((res["status"], res["findings"]), ("PASS", []))
+                    self.assertEqual(
+                        res["checks"]["urg_v1alpha2"]["artifacts"][0]["source_status"],
+                        status,
+                    )
+
+    def test_cross_schema_status_leakage_rejected(self) -> None:
+        negative_cases = [
+            ("wellmanifest.urg/text-gap-source-resolution-markdown/v1alpha1", "READY_FOR_PROPOSAL"),
+            ("wellmanifest.urg/planfile-gap-priority-markdown/v1alpha1", "RESOLVED_ADVISORY"),
+            ("wellmanifest.urg/evidence-join-qualification-markdown/v1alpha1", "VERIFIED"),
+            ("wellmanifest.urg/evidence-gaps-readback-markdown/v1alpha1", "HOLD"),
+            ("wellmanifest.urg/planfile-gap-priority-markdown/v1alpha1", "PASS"),
+            ("wellmanifest.urg/text-gap-source-resolution-markdown/v1alpha1", "FAIL"),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            tp = Path(tmp)
+            for idx, (schema, bad_status) in enumerate(negative_cases):
+                with self.subTest(schema=schema, bad_status=bad_status):
+                    rec = self._make_receipt(schema, bad_status)
+                    sres = validate_urg_markdown_receipt(rec)
+                    self.assertFalse(sres["valid"])
+                    self.assertIn("invalid_receipt_status", sres["findings"])
+                    bres = validate_urg_markdown_receipt_batch([rec])
+                    self.assertFalse(bres["valid"])
+                    self.assertIn("invalid_receipt_status", bres["results"][0]["findings"])
+                    self.assertEqual(
+                        validate_return_urg_markdown_receipt(rec),
+                        ["urg_markdown_receipt_invalid"],
+                    )
+                    zpath = _write_bundle(
+                        tp,
+                        {f"urg/bad-{idx}.json": _json_bytes(rec)},
+                        name=f"bad-{idx}.zip",
+                    )
+                    res = validate_return_package(
+                        zpath, expected_scope=SCOPE, expected_audience="client"
+                    )
+                    self.assertEqual(res["status"], "FAIL")
+                    self.assertIn("urg_markdown_receipt_invalid", res["findings"])
+
+    def test_source_fail_blocked_on_readback_and_criterion_schemas(self) -> None:
+        fail_schemas = (
+            "wellmanifest.urg/evidence-gaps-readback-markdown/v1alpha1",
+            "wellmanifest.urg/criterion-evidence-file-audit-markdown/v1alpha1",
+            "wellmanifest.urg/criterion-evidence-gaps-markdown/v1alpha1",
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            tp = Path(tmp)
+            for idx, schema in enumerate(fail_schemas):
+                with self.subTest(schema=schema):
+                    rec = self._make_receipt(schema, "FAIL")
+                    sres = validate_urg_markdown_receipt(rec)
+                    self.assertTrue(sres["valid"])
+                    self.assertEqual(sres["receipt_status"], "FAIL")
+                    bres = validate_urg_markdown_receipt_batch([rec])
+                    self.assertTrue(bres["valid"])
+                    self.assertEqual(bres["results"][0]["receipt_status"], "FAIL")
+                    self.assertEqual(
+                        validate_return_urg_markdown_receipt(rec),
+                        ["urg_markdown_receipt_failed"],
+                    )
+                    zpath = _write_bundle(
+                        tp,
+                        {f"urg/fail-{idx}.json": _json_bytes(rec)},
+                        name=f"fail-{idx}.zip",
+                    )
+                    res = validate_return_package(
+                        zpath, expected_scope=SCOPE, expected_audience="client"
+                    )
+                    self.assertEqual(res["status"], "FAIL")
+                    self.assertIn("urg_markdown_receipt_failed", res["findings"])
 
 
 if __name__ == "__main__":
