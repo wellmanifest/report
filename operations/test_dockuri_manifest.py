@@ -49,7 +49,7 @@ class ReportDockuriManifestTests(unittest.TestCase):
         self.assertIs(manifest["grants_execution_authority"], False)
 
         ops = manifest["operations"]
-        self.assertEqual(len(ops), 4)
+        self.assertEqual(len(ops), 5)
         ids = [op["id"] for op in ops]
         uris = [op["uri"] for op in ops]
         self.assertEqual(len(ids), len(set(ids)))
@@ -85,6 +85,18 @@ class ReportDockuriManifestTests(unittest.TestCase):
         self.assertIs(pkg_op["outputSchema"]["properties"]["auto_import"]["const"], False)
         self.assertIs(pkg_op["outputSchema"]["properties"]["acceptance_granted"]["const"], False)
         self.assertEqual(pkg_op["outputSchema"]["properties"]["production_gate"]["const"], "HOLD")
+
+        rb_op = by_id["consolidate_multi_agent_readback"]
+        self.assertEqual(rb_op["uri"], "proc://wellmanifest-report/consolidate-multi-agent-readback/v1")
+        self.assertEqual(rb_op["effects"], ["pure"])
+        self.assertEqual(
+            rb_op["runtimeRef"],
+            "operations/multi_agent_readback.py:consolidate_multi_agent_readback",
+        )
+        self.assertIs(rb_op["outputSchema"]["properties"]["execution_allowed"]["const"], False)
+        self.assertIs(rb_op["outputSchema"]["properties"]["auto_import"]["const"], False)
+        self.assertIs(rb_op["outputSchema"]["properties"]["acceptance_granted"]["const"], False)
+        self.assertEqual(rb_op["outputSchema"]["properties"]["production_gate"]["const"], "HOLD")
 
     def test_runtime_refs_resolve_to_callables(self) -> None:
         manifest = decode(MANIFEST_PATH.read_text(encoding="utf-8"))

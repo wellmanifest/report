@@ -157,6 +157,68 @@
           "production_gate": {"const": "HOLD"}
         }
       }
+    },
+    {
+      "id": "consolidate_multi_agent_readback",
+      "name": "consolidate_multi_agent_readback",
+      "uri": "proc://wellmanifest-report/consolidate-multi-agent-readback/v1",
+      "desc": "Consolidate multi-agent per-task readback receipts with exact cycle binding, eventId deduplication, conflict preservation, and independent verifier checks without granting authority.",
+      "effects": ["pure"],
+      "runtimeRef": "operations/multi_agent_readback.py:consolidate_multi_agent_readback",
+      "tags": ["report", "readback", "multi-agent", "r653-p4"],
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["expected_exchange", "expected_repos", "receipts"],
+        "properties": {
+          "expected_exchange": {"type": "object"},
+          "expected_repos": {"type": "array", "items": {"type": "string"}},
+          "receipts": {"type": "array", "items": {"type": "object"}},
+          "allow_partial": {"type": "boolean"}
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema",
+          "status",
+          "valid",
+          "exchange",
+          "coverage",
+          "deduplicated_count",
+          "receipts",
+          "conflicts",
+          "status_counts",
+          "acceptance_summary",
+          "findings",
+          "readback_digest",
+          "authority",
+          "execution_allowed",
+          "auto_import",
+          "acceptance_granted",
+          "production_gate"
+        ],
+        "properties": {
+          "schema": {"const": "wellmanifest.report/multi-agent-readback/v1"},
+          "status": {"type": "string", "enum": ["PASS", "PARTIAL_READBACK", "UNKNOWN", "FAIL"]},
+          "valid": {"type": "boolean"},
+          "exchange": {"type": "object"},
+          "coverage": {"type": "object"},
+          "deduplicated_count": {"type": "integer", "minimum": 0},
+          "receipts": {"type": "array", "items": {"type": "object"}},
+          "conflicts": {"type": "array", "items": {"type": "object"}},
+          "status_counts": {"type": "object"},
+          "acceptance_summary": {"type": "object"},
+          "findings": {"type": "array", "items": {"type": "string"}},
+          "readback_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "authority": {"const": "advisory_only"},
+          "execution_allowed": {"const": false},
+          "auto_import": {"const": false},
+          "acceptance_granted": {"const": false},
+          "production_gate": {"const": "HOLD"}
+        }
+      }
     }
   ]
 }
