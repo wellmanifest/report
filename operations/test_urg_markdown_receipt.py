@@ -22,6 +22,7 @@ from urg_markdown_receipt import (  # noqa: E402
     URG_CRITERION_GAPS_MARKDOWN_SCHEMA,
     URG_EVIDENCE_JOIN_MARKDOWN_SCHEMA,
     URG_EVIDENCE_READBACK_MARKDOWN_SCHEMA,
+    URG_EVIDENCE_RECORD_MARKDOWN_SCHEMA,
     URG_EXT_INDEX_MARKDOWN_SCHEMA,
     URG_GAP_DEFINITION_MARKDOWN_SCHEMA,
     URG_GAP_PRIORITY_MARKDOWN_SCHEMA,
@@ -55,12 +56,13 @@ def _base_criterion_audit(status: str = "PASS", md: str = "# Criterion Evidence 
 
 class UrgMarkdownReceiptTests(unittest.TestCase):
     def test_schema_registry_contains_nine_schemas_with_parity(self) -> None:
-        self.assertEqual(len(URG_MARKDOWN_RECEIPT_SCHEMAS), 10)
+        self.assertEqual(len(URG_MARKDOWN_RECEIPT_SCHEMAS), 11)
         self.assertIn(URG_CRITERION_FILE_AUDIT_MARKDOWN_SCHEMA, URG_MARKDOWN_RECEIPT_SCHEMAS)
         self.assertIn(URG_CRITERION_GAPS_MARKDOWN_SCHEMA, URG_MARKDOWN_RECEIPT_SCHEMAS)
         self.assertIn(URG_LIFECYCLE_SUMMARY_MARKDOWN_SCHEMA, URG_MARKDOWN_RECEIPT_SCHEMAS)
         self.assertIn(URG_ASSESSMENT_MARKDOWN_SCHEMA, URG_MARKDOWN_RECEIPT_SCHEMAS)
         self.assertIn(URG_GAP_DEFINITION_MARKDOWN_SCHEMA, URG_MARKDOWN_RECEIPT_SCHEMAS)
+        self.assertIn(URG_EVIDENCE_RECORD_MARKDOWN_SCHEMA, URG_MARKDOWN_RECEIPT_SCHEMAS)
         self.assertEqual(set(URG_MARKDOWN_RECEIPT_SCHEMAS), set(SUPPORTED_URG_MARKDOWN_SCHEMAS))
 
     def test_all_five_prior_schemas_accept_valid_hold_receipts(self) -> None:
@@ -396,6 +398,67 @@ class UrgMarkdownReceiptTests(unittest.TestCase):
             res = validate_return_package(zp, expected_scope=scope, expected_audience="client")
             self.assertEqual((res["status"], res["findings"]), ("PASS", []))
             self.assertNotIn("source_status", res["checks"]["urg_v1alpha2"]["artifacts"][0])
+
+
+    def test_evidence_record_markdown_receipt_unit_and_bundle_e2e(self) -> None:
+        md_text = "# URG Evidence Record\n\n- `id`: `urn:example:observation:1`\n"
+        base = {
+            "schema": URG_EVIDENCE_RECORD_MARKDOWN_SCHEMA,
+            "valid": True,
+            "evidence_id": "urn:example:observation:1",
+            "outcome": "observed",
+            "evidence_digest": "sha256:" + "6" * 64,
+            "markdown_digest": _md_sha(md_text),
+            "markdown": md_text,
+            "authority": False,
+            "auto_import": False,
+            "execution_allowed": False,
+            "acceptance_granted": False,
+            "production_gate": "HOLD",
+        }
+        self.assertEqual(validate_urg_markdown_receipt(base), [])
+        self.assertEqual(validate_urg_markdown_receipt(dict(base, outcome="access_denied")), [])
+        self.assertEqual(
+            validate_urg_markdown_receipt(dict(base, markdown="# Tampered\n")),
+            ["urg_markdown_digest_mismatch"],
+        )
+        for bad in (
+            {"outcome": "unknown"},
+            {"outcome": None},
+            {"evidence_id": "not-a-uri"},
+            {"evidence_id": None},
+            {"evidence_digest": "bad"},
+            {"authority": True},
+            {"execution_allowed": True},
+            {"production_gate": "PASS"},
+        ):
+            self.assertEqual(
+                validate_urg_markdown_receipt(dict(base, **bad)),
+                ["urg_markdown_receipt_invalid"],
+            )
+        self.assertIn(
+            "host_path_leak",
+            validate_urg_markdown_receipt(dict(base, evidence_id="/h" + "ome/alice/secret")),
+        )
+        scope = "scope://wellmanifest/report/urg-11th-schema"
+        with tempfile.TemporaryDirectory() as tmp:
+            raw = (json.dumps(base, sort_keys=True, indent=2) + "\n").encode("utf-8")
+            mf = build_return_bundle_manifest(
+                bundle_id="bundle-ev-ok",
+                scope=scope,
+                audience="client",
+                created="2026-12-29",
+                coverage={"state": "complete", "unit": "files", "expected": 1, "observed": 1, "unknown": 0},
+                publication_state="review_only",
+                artifacts=[{"path": "urg/ev.json", "sha256": hashlib.sha256(raw).hexdigest(), "bytes": len(raw)}],
+                limitations=(),
+                source_revision="d" * 40,
+                redaction_applied=True,
+            )
+            zp = write_return_bundle_zip(Path(tmp) / "ev-ok.zip", manifest=mf, artifact_bytes={"urg/ev.json": raw})
+            res = validate_return_package(zp, expected_scope=scope, expected_audience="client")
+            self.assertEqual((res["status"], res["findings"]), ("PASS", []))
+            self.assertEqual(res["checks"]["urg_v1alpha2"]["artifacts"][0]["source_status"], "observed")
 
 
 if __name__ == "__main__":
