@@ -381,48 +381,43 @@ class ReturnPackageValidatorTests(unittest.TestCase):
 
     def test_urg_evidence_join_markdown_receipt_validation(self) -> None:
         import hashlib
-
         md_text = "# Evidence Join Qualification\n\n- status: `HOLD`\n"
-        md_digest = "sha256:" + hashlib.sha256(md_text.encode("utf-8")).hexdigest()
-        valid_receipt = {
+        base = {
             "schema": "wellmanifest.urg/evidence-join-qualification-markdown/v1alpha1",
-            "valid": True,
-            "status": "HOLD",
-            "report_digest": "sha256:" + "c" * 64,
-            "markdown_digest": md_digest,
-            "markdown": md_text,
-            "authority": "advisory_only",
-            "grants_execution_authority": False,
-            "task_level_promotion_allowed": False,
-            "auto_import": False,
-            "acceptance_granted": False,
-            "production_gate": "HOLD",
+            "valid": True, "status": "HOLD", "report_digest": "sha256:" + "c" * 64,
+            "markdown_digest": "sha256:" + hashlib.sha256(md_text.encode("utf-8")).hexdigest(),
+            "markdown": md_text, "authority": "advisory_only", "grants_execution_authority": False,
+            "task_level_promotion_allowed": False, "auto_import": False, "acceptance_granted": False, "production_gate": "HOLD",
         }
         with tempfile.TemporaryDirectory() as tmp:
-            tmp_path = Path(tmp)
-            b_ok = _write_bundle(tmp_path, {"urg/ej.json": _json_bytes(valid_receipt)}, name="ej-ok.zip")
-            r_ok = validate_return_package(b_ok, expected_scope=SCOPE, expected_audience="client")
-            self.assertEqual(r_ok["status"], "PASS", r_ok)
-            self.assertEqual(r_ok["findings"], [])
-            self.assertEqual(r_ok["checks"]["urg_v1alpha2"]["artifacts"][0]["source_status"], "HOLD")
+            tp = Path(tmp)
+            r_ok = validate_return_package(_write_bundle(tp, {"urg/ej.json": _json_bytes(base)}, name="ej-ok.zip"), expected_scope=SCOPE, expected_audience="client")
+            self.assertEqual((r_ok["status"], r_ok["findings"], r_ok["checks"]["urg_v1alpha2"]["artifacts"][0]["source_status"]), ("PASS", [], "HOLD"))
+            r_promo = validate_return_package(_write_bundle(tp, {"urg/ej.json": _json_bytes(dict(base, task_level_promotion_allowed=True))}, name="ej-p.zip"), expected_scope=SCOPE, expected_audience="client")
+            self.assertEqual(r_promo["status"], "FAIL"); self.assertIn("urg_markdown_receipt_invalid", r_promo["findings"])
+            r_tamp = validate_return_package(_write_bundle(tp, {"urg/ej.json": _json_bytes(dict(base, markdown="# Tampered\n"))}, name="ej-t.zip"), expected_scope=SCOPE, expected_audience="client")
+            self.assertEqual(r_tamp["status"], "FAIL"); self.assertIn("urg_markdown_digest_mismatch", r_tamp["findings"])
 
-            b_promo = _write_bundle(
-                tmp_path,
-                {"urg/ej.json": _json_bytes(dict(valid_receipt, task_level_promotion_allowed=True))},
-                name="ej-promo.zip",
-            )
-            r_promo = validate_return_package(b_promo, expected_scope=SCOPE, expected_audience="client")
-            self.assertEqual(r_promo["status"], "FAIL")
-            self.assertIn("urg_markdown_receipt_invalid", r_promo["findings"])
-
-            b_tamp = _write_bundle(
-                tmp_path,
-                {"urg/ej.json": _json_bytes(dict(valid_receipt, markdown="# Tampered\n"))},
-                name="ej-tamp.zip",
-            )
-            r_tamp = validate_return_package(b_tamp, expected_scope=SCOPE, expected_audience="client")
-            self.assertEqual(r_tamp["status"], "FAIL")
-            self.assertIn("urg_markdown_digest_mismatch", r_tamp["findings"])
+    def test_urg_planfile_gap_priority_markdown_receipt_validation(self) -> None:
+        import hashlib
+        md_text = "# Planfile Gap Priority\n\n- status: `HOLD`\n"
+        base = {
+            "schema": "wellmanifest.urg/planfile-gap-priority-markdown/v1alpha1",
+            "valid": True, "status": "HOLD", "report_digest": "sha256:" + "d" * 64,
+            "markdown_digest": "sha256:" + hashlib.sha256(md_text.encode("utf-8")).hexdigest(),
+            "markdown": md_text, "criteria_promoted": 0, "authority": "advisory_only",
+            "grants_execution_authority": False, "blanket_import_allowed": False,
+            "auto_import": False, "acceptance_granted": False, "production_gate": "HOLD",
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            tp = Path(tmp)
+            r_ok = validate_return_package(_write_bundle(tp, {"urg/gp.json": _json_bytes(base)}, name="gp-ok.zip"), expected_scope=SCOPE, expected_audience="client")
+            self.assertEqual((r_ok["status"], r_ok["findings"], r_ok["checks"]["urg_v1alpha2"]["artifacts"][0]["source_status"]), ("PASS", [], "HOLD"))
+            for i, bad in enumerate((dict(base, criteria_promoted=1), dict(base, blanket_import_allowed=True))):
+                r_bad = validate_return_package(_write_bundle(tp, {"urg/gp.json": _json_bytes(bad)}, name=f"gp-b{i}.zip"), expected_scope=SCOPE, expected_audience="client")
+                self.assertEqual(r_bad["status"], "FAIL"); self.assertIn("urg_markdown_receipt_invalid", r_bad["findings"])
+            r_tamp = validate_return_package(_write_bundle(tp, {"urg/gp.json": _json_bytes(dict(base, markdown="# Tampered\n"))}, name="gp-t.zip"), expected_scope=SCOPE, expected_audience="client")
+            self.assertEqual(r_tamp["status"], "FAIL"); self.assertIn("urg_markdown_digest_mismatch", r_tamp["findings"])
 
     def test_urg_markdown_receipt_tampered_and_invalid_invariants_fail(self) -> None:
         import hashlib
