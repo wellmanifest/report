@@ -18,11 +18,19 @@ from jsonschema import Draft202012Validator, FormatChecker
 from referencing import Registry, Resource
 
 try:
+    from .incremental_readback import _scan_payload
     from .report_io import ROOT, load, safe_path
 except ImportError:  # pragma: no cover - direct script / operations sys.path import
+    from incremental_readback import _scan_payload
     from report_io import ROOT, load, safe_path
 
 MANIFEST_V2 = "wellmanifest.report/manifest/v2"
+DELIVERY_CONFORMANCE_MARKDOWN_SCHEMA = (
+    "wellmanifest.report/delivery-conformance-markdown/v1"
+)
+_HYGIENE_CODES = frozenset(
+    {"host_path_leak", "secret_pattern_detected", "payment_card_pan_forbidden"}
+)
 RESULTS = ("PASS", "FAIL", "SKIP", "NOT_RUN")
 _SHA = re.compile(r"[0-9a-f]{40}")
 
@@ -187,3 +195,122 @@ def verify_v2(
             stages["delivery"] = "FAIL" if issues else "PASS"
             findings.extend(issues)
     return {"verification": stages, "evidence_counts": counts}
+
+
+def _md_cell(value: Any) -> str:
+    if value is None:
+        return "-"
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    text = str(value).replace("\r", " ").replace("\n", " ").replace("|", r"\|").strip()
+    return text if text else "-"
+
+
+def render_delivery_validation_markdown(manifest: Any) -> dict[str, Any]:
+    """Validate a Report v2 manifest and render deterministic read-only Markdown.
+
+    If any secret, host-path, or Luhn-PAN hygiene finding is detected, metadata
+    fields are redacted to ``<redacted>`` so raw sensitive text is never emitted.
+    """
+    if not isinstance(manifest, dict):
+        raise ValueError("invalid_manifest_v2_payload")
+
+    findings: list[dict[str, str]] = []
+
+    def reject(code: str, message: str) -> None:
+        findings.append({"code": code, "message": message})
+
+    if manifest.get("schema") != MANIFEST_V2:
+        reject("RPT-SCHEMA-001", "Expected wellmanifest.report/manifest/v2 schema.")
+    else:
+        schema_errors = sorted(
+            validator_v2().iter_errors(manifest),
+            key=lambda err: (
+                tuple(str(p) for p in err.absolute_path),
+                err.message,
+            ),
+        )
+        if schema_errors:
+            for err in schema_errors:
+                path = "/".join(str(p) for p in err.absolute_path) or "<root>"
+                reject("RPT-SCHEMA-001", f"{path}: {err.message}")
+        else:
+            validate_delivery(dict(manifest), reject)
+
+    sec_findings: list[str] = []
+    _scan_payload(manifest, sec_findings)
+    has_hygiene = any(code in _HYGIENE_CODES for code in sec_findings)
+    if has_hygiene:
+        findings = [
+            {"code": item["code"], "message": "<redacted>"}
+            for item in findings
+        ]
+    for code in sec_findings:
+        reject("RPT-HYGIENE-001", f"Hygiene finding: {code}")
+
+    findings.sort(key=lambda item: (item["code"], item["message"]))
+
+    doc = manifest.get("document") if isinstance(manifest.get("document"), dict) else {}
+    if has_hygiene:
+        owner = "<redacted>"
+        kind = "<redacted>"
+        report_id = "<redacted>"
+        document_path = "<redacted>"
+        index_path = "<redacted>"
+    else:
+        owner = _md_cell(manifest.get("owner"))
+        kind = _md_cell(manifest.get("kind"))
+        report_id = _md_cell(manifest.get("id"))
+        document_path = _md_cell(doc.get("path"))
+        index_path = _md_cell(doc.get("index_path"))
+
+    valid = not findings
+    status = "PASS" if valid else "FAIL"
+    lines = [
+        "# Report v2 Delivery Validation",
+        "",
+        f"- `status`: `{status}` | `valid`: `{_md_cell(valid)}`",
+        f"- `owner`: `{owner}` | `kind`: `{kind}` | `id`: `{report_id}`",
+        f"- `document_path`: `{document_path}` | `index_path`: `{index_path}`",
+        f"- `finding_count`: `{len(findings)}`",
+        "",
+        "## Findings",
+        "",
+    ]
+    if findings:
+        lines.extend(["| Code | Message |", "| --- | --- |"])
+        for item in findings:
+            lines.append(
+                f"| `{_md_cell(item['code'])}` | `{_md_cell(item['message'])}` |"
+            )
+    else:
+        lines.append("_none_")
+
+    lines.extend(
+        [
+            "",
+            "## Authority Boundaries",
+            "",
+            "- `authority`: `false`",
+            "- `auto_import`: `false`",
+            "- `execution_allowed`: `false`",
+            "- `acceptance_granted`: `false`",
+            "- `production_gate`: `HOLD`",
+        ]
+    )
+    markdown = "\n".join(lines) + "\n"
+    markdown_digest = "sha256:" + hashlib.sha256(markdown.encode("utf-8")).hexdigest()
+    return {
+        "schema": DELIVERY_CONFORMANCE_MARKDOWN_SCHEMA,
+        "status": status,
+        "valid": valid,
+        "finding_count": len(findings),
+        "findings": findings,
+        "markdown_digest": markdown_digest,
+        "markdown": markdown,
+        "authority": False,
+        "auto_import": False,
+        "execution_allowed": False,
+        "acceptance_granted": False,
+        "production_gate": "HOLD",
+    }
