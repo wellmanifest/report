@@ -57,7 +57,8 @@ URG_GAP_SCHEMA = "wellmanifest.urg/gap/v1alpha2"
 URG_ASSESSMENT_SCHEMA = "wellmanifest.urg/assessment/v1alpha1"
 URG_TEXT_GAP_MARKDOWN_SCHEMA = "wellmanifest.urg/text-gap-source-resolution-markdown/v1alpha1"
 URG_EXT_INDEX_MARKDOWN_SCHEMA = "wellmanifest.urg/external-source-index-verification-markdown/v1alpha1"
-URG_MARKDOWN_RECEIPT_SCHEMAS = frozenset({URG_TEXT_GAP_MARKDOWN_SCHEMA, URG_EXT_INDEX_MARKDOWN_SCHEMA})
+URG_EVIDENCE_JOIN_MARKDOWN_SCHEMA = "wellmanifest.urg/evidence-join-qualification-markdown/v1alpha1"
+URG_MARKDOWN_RECEIPT_SCHEMAS = frozenset({URG_TEXT_GAP_MARKDOWN_SCHEMA, URG_EXT_INDEX_MARKDOWN_SCHEMA, URG_EVIDENCE_JOIN_MARKDOWN_SCHEMA})
 URG_MARKDOWN_ALLOWED_STATUSES = frozenset({"PASS", "HOLD", "UNKNOWN", "QUALIFIED"})
 URG_STATES = frozenset({"unknown", "access_denied", "partial", "resolved", "contradicted"})
 URG_IGNORED_REASONS = frozenset({
@@ -306,8 +307,9 @@ def _validate_urg_markdown_receipt(payload: Mapping[str, Any]) -> list[str]:
             payload.get("auto_reopen_done_cards") is not False or payload.get("blanket_import_allowed") is not False
             or type(payload.get("promotes_criteria")) is not int or payload.get("promotes_criteria") != 0):
         return ["urg_markdown_receipt_invalid"]
-    if schema == URG_EXT_INDEX_MARKDOWN_SCHEMA and (
-            payload.get("self_authenticating_accepted") is not False or payload.get("task_level_promotion_allowed") is not False):
+    if schema in (URG_EXT_INDEX_MARKDOWN_SCHEMA, URG_EVIDENCE_JOIN_MARKDOWN_SCHEMA) and (
+            payload.get("task_level_promotion_allowed") is not False
+            or (schema == URG_EXT_INDEX_MARKDOWN_SCHEMA and payload.get("self_authenticating_accepted") is not False)):
         return ["urg_markdown_receipt_invalid"]
     if "markdown" in payload:
         md = payload["markdown"]

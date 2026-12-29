@@ -1,0 +1,76 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-027",
+  "summary": "Validate URG evidence-join Markdown receipt schema in return package validator",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-027/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "operations/return_package_validator.py",
+    "operations/test_return_package_validator.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "8dfef7a46af2a5325607da16644a92cbb51d30be",
+    "targetBranch": "main",
+    "outcome": "Register wellmanifest.urg/evidence-join-qualification-markdown/v1alpha1 (from wellmanifest/urg#30/#31) in operations/return_package_validator.py while staying strictly under 500 lines and keeping unknown URG schemas rejected with urg_unsupported_schema.",
+    "nonGoals": [
+      "Modifying operations/dockuri.json or operations/test_dockuri_manifest.py.",
+      "Touching foreign worktrees (ticket-010, ticket-024) or granting execution/acceptance authority."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 15,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Extend existing _validate_urg_markdown_receipt in operations/return_package_validator.py to enforce task_level_promotion_allowed: false, advisory_only, HOLD, and inline markdown SHA-256 verification.",
+      "components": [
+        {
+          "name": "return-package-validator",
+          "paths": [
+            "operations/return_package_validator.py",
+            "operations/test_return_package_validator.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s operations -p 'test_*.py'",
+          "PYTHONDONTWRITEBYTECODE=1 ./project/governance-check.sh",
+          "wellman check"
+        ],
+        "evidence": "project/ticket-027/README.md"
+      }
+    ]
+  }
+}
