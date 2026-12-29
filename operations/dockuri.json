@@ -249,6 +249,76 @@
           "findings": {"type": "array", "items": {"type": "string"}}
         }
       }
+    },
+    {
+      "id": "build_bottleneck_report",
+      "name": "build_bottleneck_report",
+      "uri": "proc://wellmanifest-report/build-bottleneck-report/v1",
+      "desc": "Build a read-only, fail-closed Atlas r6.56 bottleneck and throughput report across stages without imputing missing timestamps or granting authority.",
+      "effects": ["pure"],
+      "runtimeRef": "operations/bottleneck_report.py:build_bottleneck_report",
+      "tags": ["report", "bottleneck", "throughput", "atlas-r656"],
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["expected_exchange", "expected_repos", "records", "as_of"],
+        "properties": {
+          "expected_exchange": {"type": "object"},
+          "expected_repos": {"type": "array", "items": {"type": "string"}},
+          "records": {"type": "array", "items": {"type": "object"}},
+          "as_of": {"type": "string"},
+          "window_hours": {"type": ["number", "null"], "exclusiveMinimum": 0},
+          "previous_summary": {"type": ["object", "null"]}
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema",
+          "valid",
+          "status",
+          "as_of",
+          "exchange",
+          "window_hours",
+          "coverage",
+          "deduplicated_count",
+          "overall",
+          "by_repo",
+          "blocker_counts",
+          "conflicts",
+          "window_comparison",
+          "findings",
+          "report_digest",
+          "authority",
+          "execution_allowed",
+          "auto_import",
+          "acceptance_granted",
+          "production_gate"
+        ],
+        "properties": {
+          "schema": {"const": "wellmanifest.report/bottleneck-report/v1"},
+          "valid": {"type": "boolean"},
+          "status": {"type": "string", "enum": ["PASS", "PARTIAL", "FAIL"]},
+          "as_of": {"type": "string"},
+          "exchange": {"type": "object"},
+          "window_hours": {"type": ["number", "null"]},
+          "coverage": {"type": "object"},
+          "deduplicated_count": {"type": "integer", "minimum": 0},
+          "overall": {"type": "object"},
+          "by_repo": {"type": "object"},
+          "blocker_counts": {"type": "object"},
+          "conflicts": {"type": "array", "items": {"type": "object"}},
+          "window_comparison": {"type": ["object", "null"]},
+          "findings": {"type": "array", "items": {"type": "string"}},
+          "report_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "authority": {"const": "advisory_only"},
+          "execution_allowed": {"const": false},
+          "auto_import": {"const": false},
+          "acceptance_granted": {"const": false},
+          "production_gate": {"const": "HOLD"}
+        }
+      }
     }
   ]
 }
