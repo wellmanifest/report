@@ -100,13 +100,13 @@
       }
     },
     {
-      "id": "validate_return_package",
-      "name": "validate_return_package",
-      "uri": "proc://wellmanifest-report/validate-return-package/v1",
-      "desc": "Validate a return bundle ZIP fail-closed across manifest SHA-256 verification, Scope secret/visibility audit, Report v2 conformance, and URG v1alpha2 validation.",
+      "id": "validate_report_return_package",
+      "name": "validate_report_return_package",
+      "uri": "proc://wellmanifest-report/validate-report-return-package/v1",
+      "desc": "Validate a Report return bundle ZIP fail-closed across manifest SHA-256 verification, Scope secret/visibility audit, Report v2 conformance, and URG v1alpha2 validation (distinct Report-layer contract; non-equivalent to wellmanifest-validation-attestation:validate_attestation_return_package, no authority grant).",
       "effects": ["read"],
       "runtimeRef": "operations/return_package_validator.py:validate_return_package",
-      "tags": ["report", "return-bundle", "scope", "urg", "validate", "gap-reg-validate-return-008"],
+      "tags": ["report", "return-bundle", "scope", "urg", "validate", "gap-reg-validate-return-008", "canonical-provider-report"],
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
