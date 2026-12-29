@@ -1,0 +1,72 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-043",
+  "summary": "align-urg-markdown-receipt-unit-test-statuses",
+  "workstream": "integration",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P0",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-043/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "operations/test_urg_markdown_receipt.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "64005276718b404e2ad1a7840524a9c84463d318",
+    "targetBranch": "main",
+    "outcome": "Align stale flat-whitelist status fixtures in operations/test_urg_markdown_receipt.py to exact schema-local statuses (PASS/UNKNOWN for readback and criterion Markdown schemas) so ticket-042 can enforce strict per-schema enums cleanly without cross-PR overlap.",
+    "nonGoals": [
+      "Modifying production validators, DockURI catalogs, or ticket-042 files."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 10,
+    "budgets": {
+      "maxImplementationFiles": 1,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Update only the 3 stale fixture assertions in operations/test_urg_markdown_receipt.py (stays 331 lines < 500).",
+      "components": [
+        {
+          "name": "urg-markdown-receipt-tests",
+          "paths": [
+            "operations/test_urg_markdown_receipt.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s operations -p 'test_*.py'",
+          "./project/governance-check.sh"
+        ],
+        "evidence": "project/ticket-043/README.md"
+      }
+    ]
+  }
+}

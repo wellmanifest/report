@@ -97,7 +97,7 @@ class UrgMarkdownReceiptTests(unittest.TestCase):
             },
             {
                 "schema": URG_EVIDENCE_READBACK_MARKDOWN_SCHEMA,
-                "valid": True, "status": "HOLD", "readback_digest": rep, "markdown_digest": md_sha,
+                "valid": True, "status": "PASS", "readback_digest": rep, "markdown_digest": md_sha,
                 "markdown": md, "authority": False, "execution_allowed": False,
                 "auto_import": False, "acceptance_granted": False, "production_gate": "HOLD",
             },
@@ -107,7 +107,7 @@ class UrgMarkdownReceiptTests(unittest.TestCase):
                 self.assertEqual(validate_urg_markdown_receipt(receipt), [])
 
     def test_criterion_file_audit_accepts_pass_and_unknown(self) -> None:
-        for status in ("PASS", "UNKNOWN", "HOLD", "QUALIFIED"):
+        for status in ("PASS", "UNKNOWN"):
             with self.subTest(status=status):
                 self.assertEqual(validate_urg_markdown_receipt(_base_criterion_audit(status=status)), [])
 
@@ -170,7 +170,7 @@ class UrgMarkdownReceiptTests(unittest.TestCase):
             "acceptance_granted": False,
             "production_gate": "HOLD",
         }
-        for st in ("PASS", "UNKNOWN", "HOLD", "QUALIFIED"):
+        for st in ("PASS", "UNKNOWN"):
             with self.subTest(status=st):
                 self.assertEqual(validate_urg_markdown_receipt(dict(base, status=st)), [])
         self.assertEqual(validate_urg_markdown_receipt(dict(base, status="FAIL")), ["urg_markdown_receipt_failed"])
