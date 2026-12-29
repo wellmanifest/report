@@ -1,0 +1,32 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-039",
+  "summary": "Add validation Markdown renderer with redaction to criterion_report",
+  "workstream": "integration",
+  "classification": {"kind": "FEATURE", "priority": "P1", "origin": "requested"},
+  "allowedPaths": [
+    "project/ticket-039/**", "TODO.md", "project/TICKETS.md",
+    "operations/criterion_report.py", "operations/test_criterion_report.py"
+  ],
+  "forbiddenPaths": ["project/ticket-*/user-*.md"],
+  "stacks": [], "dependsOn": [], "conflictsWith": [], "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "c2b8b2a35c3756419ce6ec899d3c560ec5bb2b7d",
+    "targetBranch": "main",
+    "outcome": "Add render_criterion_report_validation_markdown() to operations/criterion_report.py (< 500 lines) composing validate_criterion_report() and _scan_payload() with fail-closed <redacted> placeholders on hygiene violations.",
+    "nonGoals": ["Modifying operations/dockuri.json or foreign worktrees."],
+    "complexity": "S", "estimatedMinutes": 15,
+    "budgets": {"maxImplementationFiles": 2, "maxAffectedComponents": 1, "maxPublicInterfaceChanges": 1, "maxRuntimeDependencies": 0},
+    "architecture": {
+      "status": "accepted",
+      "decision": "Compose existing structural validator and hygiene scanner inside operations/criterion_report.py staying well under 500 lines.",
+      "components": [{"name": "criterion-report-validation-markdown", "paths": ["operations/criterion_report.py", "operations/test_criterion_report.py"]}],
+      "responsibilityChanges": false,
+      "interfaceChanges": ["Add render_criterion_report_validation_markdown() to operations/criterion_report.py."],
+      "dataChanges": [], "ui": {"impact": "none", "states": [], "evidence": []},
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [{"criterion": "AC-01", "commands": ["PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s operations -p 'test_*.py' -q", "PYTHONDONTWRITEBYTECODE=1 ./project/governance-check.sh"], "evidence": "project/ticket-039/README.md"}]
+  }
+}
