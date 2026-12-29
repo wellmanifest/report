@@ -1,0 +1,76 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-035",
+  "summary": "Add standalone read-only validator for all 7/7 URG Markdown receipt schemas",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P0",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-035/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "operations/urg_markdown_receipts.py",
+    "operations/test_urg_markdown_receipts.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "5ade0b9eead1ca01aa7de7be637661501e7f6aa4",
+    "targetBranch": "main",
+    "outcome": "Add standalone operations/urg_markdown_receipts.py (< 250 lines) validating all 7/7 URG Markdown receipt schemas with exact per-schema status/digest/HOLD constants and inline Markdown SHA-256 verification while leaving return_package_validator.py at 499 lines, plus unit tests.",
+    "nonGoals": [
+      "Modifying operations/return_package_validator.py or operations/dockuri.json."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 15,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Stdlib-only standalone validator reusing incremental_readback._scan_payload() and _canonical_sha256_hex().",
+      "components": [
+        {
+          "name": "urg-markdown-receipts-validator",
+          "paths": [
+            "operations/urg_markdown_receipts.py",
+            "operations/test_urg_markdown_receipts.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Expose operations/urg_markdown_receipts.py:validate_urg_markdown_receipt."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s operations -p 'test_*.py' -q",
+          "PYTHONDONTWRITEBYTECODE=1 ./project/governance-check.sh"
+        ],
+        "evidence": "project/ticket-035/README.md"
+      }
+    ]
+  }
+}
