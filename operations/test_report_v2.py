@@ -269,5 +269,59 @@ class RealDocs(unittest.TestCase):
         self.assertEqual((code, result["verification"]["delivery"]), (1, "FAIL"))
 
 
+class DeliveryConformanceMarkdownTests(unittest.TestCase):
+    def setUp(self):
+        self.first = c.load(c.ROOT / "models/report-manifest.schema.json")["examples"][0]
+        self.report = migrate(self.first)
+
+    def test_valid_manifest_renders_deterministic_pass_markdown(self):
+        res = d.render_delivery_validation_markdown(self.report)
+        self.assertEqual(res, d.render_delivery_validation_markdown(self.report))
+        self.assertEqual(res["schema"], d.DELIVERY_CONFORMANCE_MARKDOWN_SCHEMA)
+        self.assertEqual(res["status"], "PASS")
+        self.assertTrue(res["valid"])
+        self.assertEqual(res["finding_count"], 0)
+        self.assertEqual(res["findings"], [])
+        self.assertTrue(res["markdown_digest"].startswith("sha256:"))
+        self.assertIn("# Report v2 Delivery Validation", res["markdown"])
+        self.assertIn("`production_gate`: `HOLD`", res["markdown"])
+        self.assertIs(res["authority"], False)
+        self.assertIs(res["auto_import"], False)
+        self.assertIs(res["execution_allowed"], False)
+        self.assertIs(res["acceptance_granted"], False)
+        self.assertEqual(res["production_gate"], "HOLD")
+
+    def test_digest_mismatch_and_non_mapping_fail_closed(self):
+        bad = copy.deepcopy(self.report)
+        bad["delivery"]["plan"]["policy_sha256"] = "9" * 64
+        res = d.render_delivery_validation_markdown(bad)
+        self.assertEqual(res["status"], "FAIL")
+        self.assertFalse(res["valid"])
+        self.assertIn("RPT-DELIVERY-001", {item["code"] for item in res["findings"]})
+
+        wrong_schema = d.render_delivery_validation_markdown({"schema": "other"})
+        self.assertEqual(wrong_schema["status"], "FAIL")
+        self.assertIn("RPT-SCHEMA-001", {item["code"] for item in wrong_schema["findings"]})
+
+        with self.assertRaisesRegex(ValueError, "invalid_manifest_v2_payload"):
+            d.render_delivery_validation_markdown(["not-a-dict"])
+
+    def test_hygiene_findings_redact_metadata(self):
+        cases = (
+            "/h" + "ome/alice/private/report.md",
+            "s" + "k-" + ("A" * 24),
+            "4111" + (" 1111" * 3),
+        )
+        for unsafe in cases:
+            bad = copy.deepcopy(self.report)
+            bad["id"] = unsafe
+            res = d.render_delivery_validation_markdown(bad)
+            self.assertEqual(res["status"], "FAIL")
+            self.assertFalse(res["valid"])
+            self.assertIn("RPT-HYGIENE-001", {item["code"] for item in res["findings"]})
+            self.assertIn("<redacted>", res["markdown"])
+            self.assertNotIn(unsafe, res["markdown"])
+
+
 if __name__ == "__main__":
     unittest.main()
