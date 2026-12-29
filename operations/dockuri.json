@@ -1,0 +1,103 @@
+{
+  "schema": "wellmanifest.dockuri/manifest/v1",
+  "app": "wellmanifest-report",
+  "repository": "https://github.com/wellmanifest/report",
+  "authority": "catalog_only_no_execution_grant",
+  "grants_execution_authority": false,
+  "operations": [
+    {
+      "id": "validate_report_v2",
+      "name": "validate_report_v2",
+      "uri": "proc://wellmanifest-report/validate-report-v2/v1",
+      "desc": "Validate a Report v2 manifest fail-closed without mutating repository state.",
+      "effects": ["pure"],
+      "runtimeRef": "operations/conformance.py:validate",
+      "tags": ["report", "conformance", "v2"],
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["manifest"],
+        "properties": {
+          "manifest": {"type": "object"},
+          "today": {"type": ["string", "null"]}
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["findings"],
+        "properties": {
+          "findings": {"type": "array", "items": {"type": "object"}}
+        }
+      }
+    },
+    {
+      "id": "build_return_bundle_manifest",
+      "name": "build_return_bundle_manifest",
+      "uri": "proc://wellmanifest-report/build-return-bundle-manifest/v1",
+      "desc": "Build a non-authoritative return bundle manifest with explicit coverage and SHA-256 artifact digests.",
+      "effects": ["pure"],
+      "runtimeRef": "operations/return_bundle.py:build_return_bundle_manifest",
+      "tags": ["report", "return-bundle", "gap-reg-bundle-007"],
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["bundle_id", "scope", "audience", "created", "source_revision", "coverage", "artifacts"],
+        "properties": {
+          "bundle_id": {"type": "string"},
+          "scope": {"type": "string"},
+          "audience": {"type": "string"},
+          "created": {"type": "string"},
+          "source_revision": {"type": "string"},
+          "coverage": {"type": "object"},
+          "artifacts": {"type": "array", "items": {"type": "object"}},
+          "limitations": {"type": "array", "items": {"type": "string"}},
+          "publication_state": {"type": "string", "enum": ["draft", "review_only", "hold"]},
+          "redaction_applied": {"type": "boolean"}
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["schema", "bundle_id", "manifest_digest", "execution_allowed", "auto_import", "acceptance_granted"],
+        "properties": {
+          "schema": {"const": "wellmanifest.report/return-bundle/v1"},
+          "bundle_id": {"type": "string"},
+          "manifest_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "execution_allowed": {"const": false},
+          "auto_import": {"const": false},
+          "acceptance_granted": {"const": false}
+        }
+      }
+    },
+    {
+      "id": "verify_return_bundle_zip",
+      "name": "verify_return_bundle_zip",
+      "uri": "proc://wellmanifest-report/verify-return-bundle-zip/v1",
+      "desc": "Verify a return bundle ZIP archive under explicit bounded archive and uncompressed byte budgets.",
+      "effects": ["read"],
+      "runtimeRef": "operations/return_bundle.py:verify_return_bundle_zip",
+      "tags": ["report", "return-bundle", "verify", "gap-reg-validate-return-008"],
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["zip_path"],
+        "properties": {
+          "zip_path": {"type": "string"},
+          "max_zip_bytes": {"type": "integer", "minimum": 1, "maximum": 33554432},
+          "max_uncompressed_bytes": {"type": "integer", "minimum": 1, "maximum": 67108864}
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["schema", "valid", "findings"],
+        "properties": {
+          "schema": {"const": "wellmanifest.report/return-bundle-verification/v1"},
+          "valid": {"type": "boolean"},
+          "findings": {"type": "array", "items": {"type": "string"}}
+        }
+      }
+    }
+  ]
+}
