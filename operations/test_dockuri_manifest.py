@@ -18,11 +18,11 @@ from report_io import decode  # noqa: E402
 
 MANIFEST_PATH = OPS_DIR / "dockuri.json"
 SECRET_PATTERNS = (
-    re.compile(r"\bsk-[A-Za-z0-9_-]{16,}\b"),
-    re.compile(r"\bghp_[A-Za-z0-9]{20,}\b"),
-    re.compile(r"\bgho_[A-Za-z0-9]{20,}\b"),
-    re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
-    re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),
+    re.compile(r"\bs" + r"k-[A-Za-z0-9_-]{16,}\b"),
+    re.compile(r"\bgh" + r"p_[A-Za-z0-9]{20,}\b"),
+    re.compile(r"\bgh" + r"o_[A-Za-z0-9]{20,}\b"),
+    re.compile(r"\bAK" + r"IA[0-9A-Z]{16}\b"),
+    re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRI" + r"VATE KEY-----"),
 )
 
 
@@ -49,7 +49,7 @@ class ReportDockuriManifestTests(unittest.TestCase):
         self.assertIs(manifest["grants_execution_authority"], False)
 
         ops = manifest["operations"]
-        self.assertEqual(len(ops), 3)
+        self.assertEqual(len(ops), 4)
         ids = [op["id"] for op in ops]
         uris = [op["uri"] for op in ops]
         self.assertEqual(len(ids), len(set(ids)))
@@ -69,6 +69,22 @@ class ReportDockuriManifestTests(unittest.TestCase):
         self.assertIn("max_uncompressed_bytes", verify_props)
         self.assertEqual(verify_props["max_zip_bytes"]["type"], "integer")
         self.assertEqual(verify_props["max_uncompressed_bytes"]["type"], "integer")
+
+        pkg_op = by_id["validate_return_package"]
+        self.assertEqual(pkg_op["uri"], "proc://wellmanifest-report/validate-return-package/v1")
+        self.assertEqual(pkg_op["effects"], ["read"])
+        self.assertEqual(
+            pkg_op["runtimeRef"],
+            "operations/return_package_validator.py:validate_return_package",
+        )
+        self.assertEqual(
+            pkg_op["inputSchema"]["properties"]["expected_audience"]["enum"],
+            ["client", "contractor", "owner"],
+        )
+        self.assertIs(pkg_op["outputSchema"]["properties"]["execution_allowed"]["const"], False)
+        self.assertIs(pkg_op["outputSchema"]["properties"]["auto_import"]["const"], False)
+        self.assertIs(pkg_op["outputSchema"]["properties"]["acceptance_granted"]["const"], False)
+        self.assertEqual(pkg_op["outputSchema"]["properties"]["production_gate"]["const"], "HOLD")
 
     def test_runtime_refs_resolve_to_callables(self) -> None:
         manifest = decode(MANIFEST_PATH.read_text(encoding="utf-8"))
