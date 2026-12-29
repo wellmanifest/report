@@ -14,6 +14,7 @@ if str(OPS_DIR) not in sys.path:
 from incremental_readback import (
     INCREMENTAL_READBACK_SCHEMA,
     qualify_incremental_readback,
+    render_incremental_readback_markdown,
 )
 
 H1 = "1" * 64
@@ -240,6 +241,60 @@ class IncrementalReadbackTests(unittest.TestCase):
         )
         self.assertTrue(ok1["valid"])
         self.assertEqual(ok1["report_digest"], ok2["report_digest"])
+
+    def test_render_markdown_deterministic_and_fail_closed(self) -> None:
+        qualified = qualify_incremental_readback(
+            expected_base=_base(),
+            candidate=_cand(
+                counts={"canonical": 27, "expanded": 83, "priority": 17, "accepted": 0},
+                merge_to_accepted_seconds=None,
+            ),
+            full_projection={"a": 1},
+            incremental_projection={"a": 1},
+        )
+        self.assertTrue(qualified["valid"])
+        md1 = render_incremental_readback_markdown(qualified)
+        md2 = render_incremental_readback_markdown(qualified)
+        self.assertEqual(md1, md2)
+        self.assertIn("# Incremental Readback Qualification", md1)
+        self.assertIn(qualified["report_digest"], md1)
+        self.assertIn("| `merge_to_accepted_seconds` | null |", md1)
+        self.assertIn("| `canonical` | 27 |", md1)
+        self.assertIn("- none", md1)
+        self.assertIn("`production_gate`: `HOLD`", md1)
+
+        hold_report = qualify_incremental_readback(
+            expected_base=_base(),
+            candidate=_cand(base_revision="wrong-rev"),
+        )
+        hold_md = render_incremental_readback_markdown(hold_report)
+        self.assertIn("- `status`: `HOLD`", hold_md)
+        self.assertIn("- `wrong_or_missing_base`", hold_md)
+
+        dup_report = qualify_incremental_readback(
+            expected_base=_base(),
+            candidate=_cand(archive_sha256=H3),
+            acknowledged_packages=[{"archive_sha256": H3, "release": "r6.64", "revision": "r2", "delta_sha256": H2}],
+        )
+        dup_md = render_incremental_readback_markdown(dup_report)
+        self.assertIn("- `status`: `DUPLICATE`", dup_md)
+        self.assertIn("- `duplicate_archive_detected`", dup_md)
+
+        # Fail-closed validation checks.
+        with self.assertRaises(ValueError):
+            render_incremental_readback_markdown({**qualified, "schema": "wrong/v1"})
+        with self.assertRaises(ValueError):
+            render_incremental_readback_markdown({**qualified, "report_digest": "0" * 64})
+        with self.assertRaises(ValueError):
+            render_incremental_readback_markdown({**qualified, "production_gate": "GO"})
+        with self.assertRaises(ValueError):
+            render_incremental_readback_markdown({**qualified, "acceptance_granted": True})
+        with self.assertRaises(ValueError):
+            render_incremental_readback_markdown({**qualified, "note": "s" + "k-" + ("Z" * 24)})
+        with self.assertRaises(ValueError):
+            render_incremental_readback_markdown({**qualified, "note": "/h" + "ome/bob/file"})
+        with self.assertRaises(ValueError):
+            render_incremental_readback_markdown({**qualified, "note": "4111" + (" 1111" * 3)})
 
 
 if __name__ == "__main__":

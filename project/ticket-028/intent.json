@@ -1,0 +1,84 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-028",
+  "summary": "Add deterministic Markdown renderer for incremental readback qualification",
+  "workstream": "integration",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-028/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "operations/incremental_readback.py",
+    "operations/test_incremental_readback.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "f5e493e3de6327f879077962bc87c0e78c399cc6",
+    "targetBranch": "main",
+    "outcome": "Add pure, deterministic, fail-closed render_incremental_readback_markdown(report) to operations/incremental_readback.py with digest verification, HOLD invariant checks, and security hygiene scans, plus unit tests in operations/test_incremental_readback.py.",
+    "nonGoals": [
+      "Modifying operations/dockuri.json or operations/test_dockuri_manifest.py while ticket-024 remains on disk.",
+      "Modifying foreign worktrees (ticket-010, ticket-024, ticket-027) or granting execution/acceptance authority."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 15,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Add render_incremental_readback_markdown directly alongside qualify_incremental_readback reusing existing security scanners and canonical digest verification.",
+      "components": [
+        {
+          "name": "incremental-readback-markdown",
+          "paths": [
+            "operations/incremental_readback.py",
+            "operations/test_incremental_readback.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Export operations.incremental_readback:render_incremental_readback_markdown."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -B -m unittest discover -s operations -p 'test_*.py'"
+        ],
+        "evidence": "All operations unit tests including deterministic Markdown rendering and fail-closed ValueError checks pass."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "wellman check",
+          "PYTHONDONTWRITEBYTECODE=1 ./project/governance-check.sh"
+        ],
+        "evidence": "wellman 0 error(s) and GOV-PASS."
+      }
+    ]
+  }
+}
