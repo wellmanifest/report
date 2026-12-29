@@ -1,0 +1,85 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-018",
+  "summary": "Disambiguate Report return-package DockURI ID and URI",
+  "workstream": "integration",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-018/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "operations/dockuri.json",
+    "operations/test_dockuri_manifest.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "ee6334cd8e4ed12c76c99b194d3a2cafc18101b8",
+    "targetBranch": "main",
+    "outcome": "Rename Report DockURI catalog operation from validate_return_package to validate_report_return_package (proc://wellmanifest-report/validate-report-return-package/v1) while preserving runtimeRef, closed schemas, and non-authority posture, with synthetic smoke invocation test coverage for Atlas r6.54 Lane C.",
+    "nonGoals": [
+      "Renaming Python function validate_return_package in operations/return_package_validator.py.",
+      "Modifying other operations in operations/dockuri.json, schemas, or governance files.",
+      "Granting execution, auto-import, approval, acceptance, or production authority."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 20,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Disambiguate the source-level DockURI contract in operations/dockuri.json without changing runtime Python APIs or adding new manifest keys; verify absence of the colliding bare ID and add a synthetic ZIP smoke invocation in operations/test_dockuri_manifest.py.",
+      "components": [
+        {
+          "name": "report-dockuri-manifest",
+          "paths": [
+            "operations/dockuri.json",
+            "operations/test_dockuri_manifest.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Rename DockURI operation validate_return_package to validate_report_return_package (proc://wellmanifest-report/validate-report-return-package/v1) in operations/dockuri.json."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the ticket commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s operations -p 'test_dockuri_manifest.py' -v"
+        ],
+        "evidence": "operations/dockuri.json"
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s operations -p 'test_*.py' -v",
+          "PYTHONDONTWRITEBYTECODE=1 ./project/governance-check.sh"
+        ],
+        "evidence": "operations/test_dockuri_manifest.py"
+      }
+    ]
+  }
+}

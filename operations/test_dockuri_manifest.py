@@ -3,9 +3,11 @@
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import re
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -14,7 +16,8 @@ OPS_DIR = ROOT / "operations"
 if str(OPS_DIR) not in sys.path:
     sys.path.insert(0, str(OPS_DIR))
 
-from report_io import decode  # noqa: E402
+from report_io import decode
+from return_bundle import build_return_bundle_manifest, write_return_bundle_zip
 
 MANIFEST_PATH = OPS_DIR / "dockuri.json"
 SECRET_PATTERNS = (
@@ -70,13 +73,16 @@ class ReportDockuriManifestTests(unittest.TestCase):
         self.assertEqual(verify_props["max_zip_bytes"]["type"], "integer")
         self.assertEqual(verify_props["max_uncompressed_bytes"]["type"], "integer")
 
-        pkg_op = by_id["validate_return_package"]
-        self.assertEqual(pkg_op["uri"], "proc://wellmanifest-report/validate-return-package/v1")
+        self.assertNotIn("validate_return_package", ids)
+        pkg_op = by_id["validate_report_return_package"]
+        self.assertEqual(pkg_op["name"], "validate_report_return_package")
+        self.assertEqual(pkg_op["uri"], "proc://wellmanifest-report/validate-report-return-package/v1")
         self.assertEqual(pkg_op["effects"], ["read"])
         self.assertEqual(
             pkg_op["runtimeRef"],
             "operations/return_package_validator.py:validate_return_package",
         )
+        self.assertIn("canonical-provider-report", pkg_op["tags"])
         self.assertEqual(
             pkg_op["inputSchema"]["properties"]["expected_audience"]["enum"],
             ["client", "contractor", "owner"],
@@ -106,6 +112,45 @@ class ReportDockuriManifestTests(unittest.TestCase):
             module = _load_module_from_path(rel_path)
             target = getattr(module, symbol, None)
             self.assertTrue(callable(target), f"{op['runtimeRef']} is not callable")
+
+    def test_validate_report_return_package_smoke_invocation(self) -> None:
+        manifest = decode(MANIFEST_PATH.read_text(encoding="utf-8"))
+        op = next(item for item in manifest["operations"] if item["id"] == "validate_report_return_package")
+        rel_path, symbol = op["runtimeRef"].split(":", 1)
+        fn = getattr(_load_module_from_path(rel_path), symbol)
+        payload = b"ok\n"
+        scope = "scope://wellmanifest/report/smoke"
+        with tempfile.TemporaryDirectory() as tmp:
+            bundle_manifest = build_return_bundle_manifest(
+                bundle_id="smoke-report-001",
+                scope=scope,
+                audience="client",
+                created="2026-12-29",
+                source_revision="a" * 40,
+                coverage={"state": "complete", "unit": "files", "expected": 1, "observed": 1, "unknown": 0},
+                artifacts=[
+                    {
+                        "path": "note.txt",
+                        "sha256": hashlib.sha256(payload).hexdigest(),
+                        "bytes": len(payload),
+                    }
+                ],
+                limitations=(),
+                publication_state="review_only",
+                redaction_applied=True,
+            )
+            zip_path = write_return_bundle_zip(
+                Path(tmp) / "smoke.zip",
+                manifest=bundle_manifest,
+                artifact_bytes={"note.txt": payload},
+            )
+            result = fn(zip_path, expected_scope=scope, expected_audience="client")
+        self.assertEqual(result["status"], "PASS")
+        self.assertIs(result["valid"], True)
+        self.assertIs(result["execution_allowed"], False)
+        self.assertIs(result["auto_import"], False)
+        self.assertIs(result["acceptance_granted"], False)
+        self.assertEqual(result["production_gate"], "HOLD")
 
 
 if __name__ == "__main__":
