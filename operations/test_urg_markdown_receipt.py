@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Unit tests for operations/urg_markdown_receipt.py (all 8 URG Markdown schemas)."""
+"""Unit tests for operations/urg_markdown_receipt.py (all 9 URG Markdown schemas)."""
 
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ if str(OPS_DIR) not in sys.path:
 from return_bundle import build_return_bundle_manifest, write_return_bundle_zip  # noqa: E402
 from return_package_validator import validate_return_package  # noqa: E402
 from urg_markdown_receipt import (  # noqa: E402
+    URG_ASSESSMENT_MARKDOWN_SCHEMA,
     URG_CRITERION_FILE_AUDIT_MARKDOWN_SCHEMA,
     URG_CRITERION_GAPS_MARKDOWN_SCHEMA,
     URG_EVIDENCE_JOIN_MARKDOWN_SCHEMA,
@@ -52,11 +53,12 @@ def _base_criterion_audit(status: str = "PASS", md: str = "# Criterion Evidence 
 
 
 class UrgMarkdownReceiptTests(unittest.TestCase):
-    def test_schema_registry_contains_eight_schemas_with_parity(self) -> None:
-        self.assertEqual(len(URG_MARKDOWN_RECEIPT_SCHEMAS), 8)
+    def test_schema_registry_contains_nine_schemas_with_parity(self) -> None:
+        self.assertEqual(len(URG_MARKDOWN_RECEIPT_SCHEMAS), 9)
         self.assertIn(URG_CRITERION_FILE_AUDIT_MARKDOWN_SCHEMA, URG_MARKDOWN_RECEIPT_SCHEMAS)
         self.assertIn(URG_CRITERION_GAPS_MARKDOWN_SCHEMA, URG_MARKDOWN_RECEIPT_SCHEMAS)
         self.assertIn(URG_LIFECYCLE_SUMMARY_MARKDOWN_SCHEMA, URG_MARKDOWN_RECEIPT_SCHEMAS)
+        self.assertIn(URG_ASSESSMENT_MARKDOWN_SCHEMA, URG_MARKDOWN_RECEIPT_SCHEMAS)
         self.assertEqual(set(URG_MARKDOWN_RECEIPT_SCHEMAS), set(SUPPORTED_URG_MARKDOWN_SCHEMAS))
 
     def test_all_five_prior_schemas_accept_valid_hold_receipts(self) -> None:
@@ -265,6 +267,62 @@ class UrgMarkdownReceiptTests(unittest.TestCase):
             ok = validate_return_package(_bundle(tp, "lc-ok", base), expected_scope=scope, expected_audience="client")
             self.assertEqual((ok["status"], ok["findings"], ok["checks"]["urg_v1alpha2"]["artifacts"][0]["source_status"]), ("PASS", [], "resolved"))
             tamp = validate_return_package(_bundle(tp, "lc-tamp", dict(base, markdown="# Tampered\n")), expected_scope=scope, expected_audience="client")
+            self.assertEqual(tamp["status"], "FAIL")
+            self.assertIn("urg_markdown_digest_mismatch", tamp["findings"])
+
+    def test_assessment_markdown_receipt_unit_and_bundle_e2e(self) -> None:
+        md_text = "# URG Gap Assessment\n\n- `state`: `resolved`\n"
+        base = {
+            "schema": URG_ASSESSMENT_MARKDOWN_SCHEMA,
+            "valid": True,
+            "state": "resolved",
+            "assessment_digest": "sha256:" + "4" * 64,
+            "markdown_digest": _md_sha(md_text),
+            "markdown": md_text,
+            "authority": False,
+            "auto_import": False,
+            "execution_allowed": False,
+            "acceptance_granted": False,
+            "production_gate": "HOLD",
+        }
+        for state in ("unknown", "access_denied", "partial", "resolved", "contradicted"):
+            with self.subTest(state=state):
+                self.assertEqual(validate_urg_markdown_receipt(dict(base, state=state)), [])
+        self.assertEqual(validate_urg_markdown_receipt(dict(base, markdown="# Tampered\n")), ["urg_markdown_digest_mismatch"])
+        for label, overrides in (
+            ("invalid_state", {"state": "closed"}),
+            ("authority_true", {"authority": True}),
+            ("execution_allowed_true", {"execution_allowed": True}),
+            ("auto_import_true", {"auto_import": True}),
+            ("acceptance_granted_true", {"acceptance_granted": True}),
+            ("gate_pass", {"production_gate": "PASS"}),
+            ("missing_assessment_digest", {"assessment_digest": None}),
+        ):
+            with self.subTest(case=label):
+                self.assertEqual(validate_urg_markdown_receipt(dict(base, **overrides)), ["urg_markdown_receipt_invalid"])
+
+        scope = "scope://wellmanifest/report/urg-9th-schema"
+        def _bundle(tmp_dir: Path, name: str, payload: dict) -> Path:
+            raw = (json.dumps(payload, sort_keys=True, indent=2) + "\n").encode("utf-8")
+            mf = build_return_bundle_manifest(
+                bundle_id=f"bundle-{name}",
+                scope=scope,
+                audience="client",
+                created="2026-12-29",
+                coverage={"state": "complete", "unit": "files", "expected": 1, "observed": 1, "unknown": 0},
+                publication_state="review_only",
+                artifacts=[{"path": "urg/assessment.json", "sha256": hashlib.sha256(raw).hexdigest(), "bytes": len(raw)}],
+                limitations=(),
+                source_revision="b" * 40,
+                redaction_applied=True,
+            )
+            return write_return_bundle_zip(tmp_dir / f"{name}.zip", manifest=mf, artifact_bytes={"urg/assessment.json": raw})
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tp = Path(tmp)
+            ok = validate_return_package(_bundle(tp, "as-ok", base), expected_scope=scope, expected_audience="client")
+            self.assertEqual((ok["status"], ok["findings"], ok["checks"]["urg_v1alpha2"]["artifacts"][0]["source_status"]), ("PASS", [], "resolved"))
+            tamp = validate_return_package(_bundle(tp, "as-tamp", dict(base, markdown="# Tampered\n")), expected_scope=scope, expected_audience="client")
             self.assertEqual(tamp["status"], "FAIL")
             self.assertIn("urg_markdown_digest_mismatch", tamp["findings"])
 

@@ -32,6 +32,7 @@ try:
         verify_return_bundle_zip,
     )
     from .urg_markdown_receipt import (
+        URG_ASSESSMENT_MARKDOWN_SCHEMA,
         URG_CRITERION_FILE_AUDIT_MARKDOWN_SCHEMA,
         URG_CRITERION_GAPS_MARKDOWN_SCHEMA,
         URG_EVIDENCE_JOIN_MARKDOWN_SCHEMA,
@@ -56,6 +57,7 @@ except ImportError:  # pragma: no cover - direct script / operations sys.path im
         verify_return_bundle_zip,
     )
     from urg_markdown_receipt import (
+        URG_ASSESSMENT_MARKDOWN_SCHEMA,
         URG_CRITERION_FILE_AUDIT_MARKDOWN_SCHEMA,
         URG_CRITERION_GAPS_MARKDOWN_SCHEMA,
         URG_EVIDENCE_JOIN_MARKDOWN_SCHEMA,
@@ -451,9 +453,8 @@ def validate_return_package(
                 artifact = {"path": rel_path, "schema": schema, "codes": codes}
                 if (schema in criterion_report.SCHEMAS or schema in URG_MARKDOWN_RECEIPT_SCHEMAS) and not codes:
                     artifact["source_status"] = (
-                        payload["current_state"]
-                        if schema == URG_LIFECYCLE_SUMMARY_MARKDOWN_SCHEMA
-                        else payload["status"]
+                        payload["current_state"] if schema == URG_LIFECYCLE_SUMMARY_MARKDOWN_SCHEMA
+                        else (payload["state"] if schema == URG_ASSESSMENT_MARKDOWN_SCHEMA else payload["status"])
                     )
                 urg_artifacts.append(artifact)
                 urg_findings.extend(codes)
