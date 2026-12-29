@@ -6,15 +6,25 @@ import functools
 import hashlib
 import json
 import re
+from collections.abc import Mapping
 from datetime import UTC, date, datetime
 from typing import Any
 
 from jsonschema import Draft202012Validator, FormatChecker
 
 try:
+    from .incremental_readback import _scan_payload
     from .report_io import ROOT, load, parse_iso_date, safe_path
 except ImportError:  # pragma: no cover - direct script / operations sys.path import
+    from incremental_readback import _scan_payload
     from report_io import ROOT, load, parse_iso_date, safe_path
+
+ACCEPTANCE_CONFORMANCE_MARKDOWN_SCHEMA = (
+    "wellmanifest.report/acceptance-conformance-markdown/v1"
+)
+_HYGIENE_CODES = frozenset(
+    {"host_path_leak", "secret_pattern_detected", "payment_card_pan_forbidden"}
+)
 
 _UTC_TIMESTAMP_RE = re.compile(
     r"^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})(?:\.(\d{1,9}))?Z$",
@@ -300,3 +310,99 @@ def validate_acceptance(
     )
     _check_acceptance_stages(stages, answers, acceptable, reject)
     return errors
+
+
+def _md_cell(value: Any) -> str:
+    if value is None:
+        return "-"
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    text = str(value).replace("\r", " ").replace("\n", " ").replace("|", r"\|").strip()
+    return text if text else "-"
+
+
+def render_acceptance_validation_markdown(
+    manifest: Mapping[str, Any], *, today: date | None = None
+) -> dict[str, Any]:
+    """Validate an acceptance manifest and render deterministic read-only Markdown.
+
+    If any secret, host-path, or Luhn-PAN hygiene finding is detected, metadata
+    fields and non-hygiene finding messages are redacted to ``<redacted>``.
+    """
+    if not isinstance(manifest, Mapping):
+        raise ValueError("invalid_acceptance_payload")
+
+    findings = list(validate_acceptance(dict(manifest), today=today))
+    sec_findings: list[str] = []
+    _scan_payload(manifest, sec_findings)
+    has_hygiene = any(code in _HYGIENE_CODES for code in sec_findings)
+    if has_hygiene:
+        findings = [
+            {"code": item["code"], "message": "<redacted>"} for item in findings
+        ]
+    for code in sec_findings:
+        findings.append({"code": "RPT-HYGIENE-001", "message": f"Hygiene finding: {code}"})
+
+    findings.sort(key=lambda item: (item["code"], item["message"]))
+
+    if has_hygiene:
+        acc_id = "<redacted>"
+        report_id = "<redacted>"
+        updated = "<redacted>"
+        review_after = "<redacted>"
+    else:
+        acc_id = _md_cell(manifest.get("id"))
+        report_id = _md_cell(manifest.get("report_id"))
+        updated = _md_cell(manifest.get("updated"))
+        review_after = _md_cell(manifest.get("review_after"))
+
+    valid = not findings
+    status = "PASS" if valid else "FAIL"
+    lines = [
+        "# Report Acceptance Conformance Validation",
+        "",
+        f"- `status`: `{status}` | `valid`: `{_md_cell(valid)}`",
+        f"- `id`: `{acc_id}` | `report_id`: `{report_id}`",
+        f"- `updated`: `{updated}` | `review_after`: `{review_after}`",
+        f"- `finding_count`: `{len(findings)}`",
+        "",
+        "## Findings",
+        "",
+    ]
+    if findings:
+        lines.extend(["| Code | Message |", "| --- | --- |"])
+        for item in findings:
+            lines.append(
+                f"| `{_md_cell(item['code'])}` | `{_md_cell(item['message'])}` |"
+            )
+    else:
+        lines.append("_none_")
+
+    lines.extend(
+        [
+            "",
+            "## Authority Boundaries",
+            "",
+            "- `authority`: `false`",
+            "- `auto_import`: `false`",
+            "- `execution_allowed`: `false`",
+            "- `acceptance_granted`: `false`",
+            "- `production_gate`: `HOLD`",
+        ]
+    )
+    markdown = "\n".join(lines) + "\n"
+    markdown_digest = "sha256:" + hashlib.sha256(markdown.encode("utf-8")).hexdigest()
+    return {
+        "schema": ACCEPTANCE_CONFORMANCE_MARKDOWN_SCHEMA,
+        "status": status,
+        "valid": valid,
+        "finding_count": len(findings),
+        "findings": findings,
+        "markdown_digest": markdown_digest,
+        "markdown": markdown,
+        "authority": False,
+        "auto_import": False,
+        "execution_allowed": False,
+        "acceptance_granted": False,
+        "production_gate": "HOLD",
+    }
