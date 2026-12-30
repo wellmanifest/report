@@ -21,5 +21,57 @@
   "stacks": [],
   "dependsOn": [],
   "conflictsWith": [],
-  "integrationTicket": null
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "0a77ff03baba3cf42813e23ea3f6bf792620c308",
+    "targetBranch": "main",
+    "outcome": "Add pure stdlib, fail-closed validator and deterministic, hygiene-redacted Markdown renderer for uritime.uribus.evidence-metadata-view/v1 payloads in operations/evidence_view_report.py with standalone tests.",
+    "nonGoals": [
+      "No edits to operations/dockuri.json or operations/test_dockuri_manifest.py (disjoint from stale ticket-024 scope)",
+      "No execution, import, merge, or acceptance authority granted"
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 20,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Add pure read-only validator/renderer in operations/evidence_view_report.py matching uritime.uribus.evidence-metadata-view/v1 with canonical SHA-256 verification, strict authority/entry/count/ambiguity/capability/status consistency checks, and hygiene redaction via _scan_payload.",
+      "components": [
+        {
+          "name": "report-evidence-view-renderer",
+          "paths": [
+            "operations/evidence_view_report.py",
+            "operations/test_evidence_view_report.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Add render_evidence_view_report() in operations/evidence_view_report.py."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s operations -p 'test_*.py' -q",
+          "PYTHONDONTWRITEBYTECODE=1 ./project/governance-check.sh"
+        ],
+        "evidence": "project/ticket-051/README.md"
+      }
+    ]
+  }
 }
