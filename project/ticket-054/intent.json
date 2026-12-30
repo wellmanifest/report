@@ -1,0 +1,77 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-054",
+  "summary": "Add fail-closed PR Flow Health stage 1 verifier and Markdown renderer",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-054/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "operations/pr_flow_health_report.py",
+    "operations/test_pr_flow_health_report.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "b4ed21214d8be9aed4bf6fcf73c125c646446600",
+    "targetBranch": "main",
+    "outcome": "Add pure-stdlib, fail-closed PR Flow Health stage 1 verifier and deterministic hygiene-redacted Markdown renderer in operations/pr_flow_health_report.py with standalone tests separating queue wait, failures, merge, and independent acceptance without granting execution or merge authority.",
+    "nonGoals": [
+      "No edits to operations/dockuri.json or operations/test_dockuri_manifest.py (disjoint from stale ticket-024 scope)",
+      "No dispatch, retry, approval, merge, or queue mutation authority"
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 25,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Validate atlas.pr-flow-health/v1-draft and v1 read-only snapshots fail-closed with required head_revision (40-hex SHA), observed_at, source_identity, explicit unknown_reason, separated ACCEPTED_INDEPENDENT evidence+actor, queue-vs-failure checks, duplicate detection, and hygiene redaction via _scan_payload.",
+      "components": [
+        {
+          "name": "report-pr-flow-health-renderer",
+          "paths": [
+            "operations/pr_flow_health_report.py",
+            "operations/test_pr_flow_health_report.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Add render_pr_flow_health_report() in operations/pr_flow_health_report.py."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=operations python3 -m unittest discover -s operations -p 'test_*.py' -q",
+          "PYTHONDONTWRITEBYTECODE=1 ./project/governance-check.sh"
+        ],
+        "evidence": "project/ticket-054/README.md"
+      }
+    ]
+  }
+}
