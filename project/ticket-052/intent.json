@@ -1,0 +1,77 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-052",
+  "summary": "Add fail-closed Atlas gate register verifier and Markdown renderer",
+  "workstream": "integration",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-052/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "operations/gate_register_report.py",
+    "operations/test_gate_register_report.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "2cbfc6a300a07ac6ff68365b15e259d73c4420ad",
+    "targetBranch": "main",
+    "outcome": "Add pure stdlib, fail-closed Atlas gate register verifier and deterministic, hygiene-redacted Markdown renderer in operations/gate_register_report.py with standalone tests.",
+    "nonGoals": [
+      "No edits to operations/dockuri.json or operations/test_dockuri_manifest.py (disjoint from stale ticket-024 scope)",
+      "No execution, import, merge, or acceptance authority granted"
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 20,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Add pure read-only verifier/renderer in operations/gate_register_report.py validating atlas.gate-register/v1-draft and v1 documents with dependency graph acyclicity, transitive closure, authority bounds, and hygiene redaction via _scan_payload.",
+      "components": [
+        {
+          "name": "report-gate-register-renderer",
+          "paths": [
+            "operations/gate_register_report.py",
+            "operations/test_gate_register_report.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Add render_gate_register_report() in operations/gate_register_report.py."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s operations -p 'test_*.py' -q",
+          "PYTHONDONTWRITEBYTECODE=1 ./project/governance-check.sh"
+        ],
+        "evidence": "project/ticket-052/README.md"
+      }
+    ]
+  }
+}
