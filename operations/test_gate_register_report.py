@@ -78,6 +78,7 @@ class GateRegisterReportTests(unittest.TestCase):
                 "fail": 1,
                 "unknown": 1,
                 "deferred": 1,
+                "not_run": 0,
             },
         )
         self.assertEqual(first["blocked_gate_ids"], ["G03", "G04"])
@@ -160,6 +161,132 @@ class GateRegisterReportTests(unittest.TestCase):
         self.assertTrue(
             any("gate G03 claims ACCEPTED while dependency G01" in f for f in transitive_violation["validation_findings"])
         )
+
+    def test_not_run_variants_classified_and_block_dependents(self) -> None:
+        reg = _register(
+            [
+                _gate("G01", status="NOT_RUN"),
+                _gate("G02", status="NOT_RUN_REAL_HOST"),
+                _gate("G03", status="NOT_RUN_NATIVE"),
+                _gate("G04", status="HOLD_WAITING", deps=["G01"]),
+            ]
+        )
+        res = grr.render_gate_register_report(reg)
+        self.assertTrue(res["valid"])
+        self.assertEqual(res["status"], "HOLD")
+        self.assertEqual(
+            res["counts_by_category"],
+            {
+                "pass_source": 0,
+                "pass_accepted": 0,
+                "hold": 1,
+                "fail": 0,
+                "unknown": 0,
+                "deferred": 0,
+                "not_run": 3,
+            },
+        )
+        self.assertEqual(res["blocked_gate_ids"], ["G04"])
+        self.assertIn("not_run=3", res["markdown"])
+        self.assertIs(res["grants_execution_authority"], False)
+        self.assertIs(res["acceptance_granted"], False)
+        self.assertEqual(res["production_gate"], "HOLD")
+
+        for claimed in ("PASS", "READY", "ACCEPTED"):
+            direct = grr.render_gate_register_report(
+                _register(
+                    [
+                        _gate("G01", status="NOT_RUN"),
+                        _gate("G02", status=claimed, deps=["G01"]),
+                    ]
+                )
+            )
+            self.assertFalse(direct["valid"])
+            self.assertEqual(direct["status"], "FAIL")
+            self.assertTrue(
+                any(
+                    f"gate G02 claims {claimed} while dependency G01 is NOT_RUN" in f
+                    for f in direct["validation_findings"]
+                )
+            )
+
+            transitive = grr.render_gate_register_report(
+                _register(
+                    [
+                        _gate("G01", status="NOT_RUN_NATIVE"),
+                        _gate("G02", status="HOLD_REVIEW", deps=["G01"]),
+                        _gate("G03", status=claimed, deps=["G02"]),
+                    ]
+                )
+            )
+            self.assertFalse(transitive["valid"])
+            self.assertTrue(
+                any(
+                    f"gate G03 claims {claimed} while dependency G01 is NOT_RUN_NATIVE" in f
+                    for f in transitive["validation_findings"]
+                )
+            )
+
+    def test_rejects_foreign_and_prefix_spoofed_statuses(self) -> None:
+        for bad_status in (
+            "BLOCKED",
+            "SKIPPED",
+            "OPEN",
+            "NOT_RUNNING",
+            "PASSABLE",
+            "HOLDING",
+            "UNKNOWNX",
+        ):
+            res = grr.render_gate_register_report(
+                _register([_gate("G01", status=bad_status)])
+            )
+            self.assertFalse(res["valid"], msg=bad_status)
+            self.assertEqual(res["status"], "FAIL", msg=bad_status)
+            self.assertTrue(
+                any("G01.status is invalid" in f for f in res["validation_findings"]),
+                msg=bad_status,
+            )
+            self.assertEqual(sum(res["counts_by_category"].values()), 0, msg=bad_status)
+
+    def test_r682_shape_26_gate_distribution(self) -> None:
+        gates: list[dict[str, Any]] = [
+            _gate("G01", status="PASS_SOURCE_REPORTED"),
+            _gate("G02", status="PASS_SOURCE_REPORTED"),
+            _gate("G03", status="PASS_SOURCE_ONLY"),
+            _gate("G18", status="HOLD", deps=["G04", "G06", "G21"]),
+            _gate("G19", status="DEFERRED"),
+            _gate("G21", status="NOT_RUN", deps=["G04"]),
+            _gate("G22", status="UNKNOWN_OUTCOMES", deps=["G21"]),
+            _gate("G23", status="NOT_RUN_REAL_HOST"),
+            _gate("G24", status="NOT_RUN_NATIVE"),
+        ]
+        # Fill remaining 11 HOLD, 3 FAIL, 3 UNKNOWN to match r6.82 (26 total).
+        for idx in range(4, 15):
+            gates.append(_gate(f"G{idx:02d}", status="HOLD_REVIEW"))
+        for gid in ("G15", "G16", "G17"):
+            gates.append(_gate(gid, status="FAIL_REPORTED"))
+        for gid in ("G20", "G25", "G26"):
+            gates.append(_gate(gid, status="UNKNOWN_NATIVE"))
+        res = grr.render_gate_register_report(_register(gates))
+        self.assertTrue(res["valid"])
+        self.assertEqual(res["status"], "HOLD")
+        self.assertEqual(res["gate_count"], 26)
+        self.assertEqual(
+            res["counts_by_category"],
+            {
+                "pass_source": 3,
+                "pass_accepted": 0,
+                "hold": 12,
+                "fail": 3,
+                "unknown": 4,
+                "deferred": 1,
+                "not_run": 3,
+            },
+        )
+        self.assertEqual(res["blocked_gate_ids"], ["G18", "G21", "G22"])
+        self.assertIs(res["grants_execution_authority"], False)
+        self.assertIs(res["acceptance_granted"], False)
+        self.assertEqual(res["production_gate"], "HOLD")
 
     def test_hygiene_redaction(self) -> None:
         for unsafe in (

@@ -1,0 +1,77 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-053",
+  "summary": "Support not_run statuses in Atlas gate register verifier",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-053/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "operations/gate_register_report.py",
+    "operations/test_gate_register_report.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "4ccd13b9734f0544424e6af19cbc9e013eebeeaa",
+    "targetBranch": "main",
+    "outcome": "Classify NOT_RUN and NOT_RUN_* gate statuses under a dedicated not_run category with exact-or-underscore prefix matching in operations/gate_register_report.py while keeping them non-passing blockers and preserving HOLD authority boundaries.",
+    "nonGoals": [
+      "No edits to operations/dockuri.json or operations/test_dockuri_manifest.py (disjoint from stale ticket-024 scope)",
+      "No execution, import, merge, or acceptance authority granted"
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 20,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Add NOT_RUN prefix and not_run category to operations/gate_register_report.py and enforce exact-or-underscore prefix matching via _has_allowed_status_prefix so foreign or spoofed prefixes fail closed with RPT-GATE-001 while NOT_RUN* blocks downstream dependents.",
+      "components": [
+        {
+          "name": "report-gate-register-renderer",
+          "paths": [
+            "operations/gate_register_report.py",
+            "operations/test_gate_register_report.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Add not_run key to counts_by_category returned by render_gate_register_report() and accept NOT_RUN / NOT_RUN_* statuses with exact-or-underscore matching."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=operations python3 -m unittest discover -s operations -p 'test_*.py' -q",
+          "PYTHONDONTWRITEBYTECODE=1 ./project/governance-check.sh"
+        ],
+        "evidence": "project/ticket-053/README.md"
+      }
+    ]
+  }
+}

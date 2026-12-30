@@ -37,13 +37,22 @@ _ALLOWED_STATUS_PREFIXES = (
     "FAIL",
     "UNKNOWN",
     "DEFERRED",
+    "NOT_RUN",
     "READY",
     "ACCEPTED",
 )
 _HYGIENE_CODES = frozenset(
     {"host_path_leak", "secret_pattern_detected", "payment_card_pan_forbidden"}
 )
-_CATEGORY_KEYS = ("pass_source", "pass_accepted", "hold", "fail", "unknown", "deferred")
+_CATEGORY_KEYS = (
+    "pass_source",
+    "pass_accepted",
+    "hold",
+    "fail",
+    "unknown",
+    "deferred",
+    "not_run",
+)
 
 
 def _is_nonempty_str(value: Any) -> bool:
@@ -66,17 +75,26 @@ def _md_cell(value: Any, *, redact: bool = False) -> str:
     return text if text else "-"
 
 
+def _has_allowed_status_prefix(status: str) -> bool:
+    return any(
+        status == prefix or status.startswith(f"{prefix}_")
+        for prefix in _ALLOWED_STATUS_PREFIXES
+    )
+
+
 def _classify_status(status: str) -> str:
     if status in _PASS_STATUSES:
         return "pass_accepted"
-    if status.startswith("PASS"):
+    if status == "PASS" or status.startswith("PASS_"):
         return "pass_source"
-    if status.startswith("HOLD"):
+    if status == "HOLD" or status.startswith("HOLD_"):
         return "hold"
-    if status.startswith("FAIL"):
+    if status == "FAIL" or status.startswith("FAIL_"):
         return "fail"
-    if status.startswith("UNKNOWN"):
+    if status == "UNKNOWN" or status.startswith("UNKNOWN_"):
         return "unknown"
+    if status == "NOT_RUN" or status.startswith("NOT_RUN_"):
+        return "not_run"
     return "deferred"
 
 
@@ -115,7 +133,7 @@ def _validate_gates(
         if (
             not isinstance(status, str)
             or _STATUS_RE.fullmatch(status) is None
-            or not status.startswith(_ALLOWED_STATUS_PREFIXES)
+            or not _has_allowed_status_prefix(status)
         ):
             errors.append(f"RPT-GATE-001: {gid}.status is invalid")
         if not _is_nonempty_str(evidence):
@@ -328,7 +346,11 @@ def render_gate_register_report(register: Mapping[str, Any]) -> dict[str, Any]:
         if by_id:
             blocked = _validate_dependency_graph(by_id, v_findings)
         for gate in gates:
-            if gate["status"] and gate["status"].startswith(_ALLOWED_STATUS_PREFIXES):
+            if (
+                gate["status"]
+                and _STATUS_RE.fullmatch(gate["status"]) is not None
+                and _has_allowed_status_prefix(gate["status"])
+            ):
                 counts[_classify_status(gate["status"])] += 1
 
     v_findings = sorted(set(v_findings))
