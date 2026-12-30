@@ -1,0 +1,77 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-050",
+  "summary": "add-apifit-compat-gate-regression-matrix-renderer",
+  "workstream": "integration",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-050/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "operations/compat_gate_report.py",
+    "operations/test_compat_gate_report.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "05d0dd75b1890e571971b5e6c812b66644a072c1",
+    "targetBranch": "main",
+    "outcome": "Add pure stdlib, fail-closed ApiFit pre-merge compatibility gate report validator and deterministic, hygiene-redacted Markdown regression matrix renderer in operations/compat_gate_report.py with standalone tests.",
+    "nonGoals": [
+      "No edits to operations/dockuri.json or operations/test_dockuri_manifest.py (disjoint from stale ticket-024 scope)",
+      "No execution, import, merge, or acceptance authority granted"
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 20,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Add pure read-only validator/renderer in operations/compat_gate_report.py matching semcod.apifit.premerge-compat-gate/v1 with canonical SHA-256 verification, strict authority/count/verdict consistency checks, and hygiene redaction via _scan_payload.",
+      "components": [
+        {
+          "name": "report-compat-gate-renderer",
+          "paths": [
+            "operations/compat_gate_report.py",
+            "operations/test_compat_gate_report.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Add render_compat_gate_report() in operations/compat_gate_report.py."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s operations -p 'test_*.py' -q",
+          "PYTHONDONTWRITEBYTECODE=1 ./project/governance-check.sh"
+        ],
+        "evidence": "project/ticket-050/README.md"
+      }
+    ]
+  }
+}
